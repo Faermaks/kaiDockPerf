@@ -1111,7 +1111,7 @@ static void draw_editor(void)
             desc[0] = '\0';
             ui_append_colored(desc, sizeof(desc), "                    ", COL_NEUTRAL);
             ui_append_colored(desc, sizeof(desc),
-                              T("4 baseline values; ON unlocks 10 (untested)", "4 \241\240\247\256\242\353\245; \202\212\213 \256\342\252\340\256\245\342 \242\341\245 10 (\255\245 \257\340\256\242\245\340\245\255\256)", "4 seguras; S\315 desbloquea las 10 (sin probar)"),
+                              T("4 baseline values; ON unlocks ALL (beta)", "4 \241\240\247\256\242\353\245; \202\212\213 \256\342\252\340\256\245\342 \242\341\245 10 (\255\245 \257\340\256\242\245\340\245\255\256)", "4 seguras; S\315 desbloquea las 10 (sin probar)"),
                               COL_NEUTRAL);
             fixed_row(false, desc);
         }
@@ -1596,7 +1596,7 @@ static void change_field(Editor *e, int field, int step)
     }
     if (index < 0)
         index = step > 0 ? count - 1 : 0;
-    e->value[field] = options[(index + step + count) % count];
+    e->value[field] = options[((index + step) % count + count) % count];
     e->dirty = true;
 }
 
@@ -1714,7 +1714,8 @@ static void editor_input(u64 down)
         e->row = (e->row + rows - 1) % rows;
     if (down & HidNpadButton_AnyDown)
         e->row = (e->row + 1) % rows;
-    const int step = down & HidNpadButton_AnyRight ? 1 : down & HidNpadButton_AnyLeft ? -1 : 0;
+    const int step = down & HidNpadButton_R ? 10 : down & HidNpadButton_L ? -10 :
+                     down & HidNpadButton_AnyRight ? 1 : down & HidNpadButton_AnyLeft ? -1 : 0;
     if (step && e->row < FieldCount)
         change_field(e, e->row, step);
     if (step && e->row == exp_row)
