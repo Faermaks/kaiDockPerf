@@ -31,7 +31,7 @@ jobs:
           git clone "${REPO_HOST}${REPO_PATH}" "$RUNNER_TEMP/ounce-devkit"
           git -C "$RUNNER_TEMP/ounce-devkit" checkout --detach "$DEVKIT_COMMIT"
           sed -i 's/dkp-pacman -Sy --noconfirm devkitA64 &&//' "$RUNNER_TEMP/ounce-devkit/Dockerfile"
-          sed -i 's|as_root "$PACMAN" -Sy --needed --noconfirm $overwrite $PACKAGES|awk "/^\\[dkp-(libs|linux)\\]/{skip=1;next} /^\\[/{skip=0} !skip" "$PACMAN_CONF" > /tmp/ounce-only.conf \&\& as_root "$PACMAN" --config /tmp/ounce-only.conf -Sy --needed --noconfirm --nodeps $overwrite $PACKAGES|' "$RUNNER_TEMP/ounce-devkit/install.sh"
+          sed -i 's#as_root "$PACMAN" -Sy --needed --noconfirm $overwrite $PACKAGES#sed -i "/^\\[dkp-libs\\]/,/^$/d; /^\\[dkp-linux\\]/,/^$/d" "$PACMAN_CONF" \&\& as_root "$PACMAN" -Sy --needed --noconfirm --nodeps $overwrite $PACKAGES#' "$RUNNER_TEMP/ounce-devkit/install.sh"
 
       - name: Build or restore cached ounce-devkit image
         uses: docker/build-push-action@v6
