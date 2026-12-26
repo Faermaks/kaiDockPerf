@@ -12,6 +12,27 @@
 
 ---
 
+## Проверенная совместимость (`kaiHEN` и загрузчик)
+
+> [!IMPORTANT]
+> **Работа проверена ТОЛЬКО на следующей связке (Nintendo Switch 2, прошивка `23.0.1`):**
+> - **`kaiHEN`:** [`SeanHeuc/kaihen 20261219.1`](https://github.com/SeanHeuc/kaihen) *(с новой структурой папок `sd:/kaihen/plugins/dockperf/`)*
+> - **Загрузчик:** [`SeanHeuc/Civ-Autoloader v1.6.1-beta`](https://github.com/SeanHeuc/Civ-Autoloader) *(`Civ-Autoloader-S2.nro`, `3 314 444` Б, SHA-256 `98AC941E538E35DC…`)*
+
+### Почему НЕ работает на старом / стандартном `kaiHEN` и `CivSwitchFS-kaiHEN`
+
+При установке внутриигрового хука из меню **«Поддержка игр»** приложение заменяет файл `sd:/kaihen/bin/attach/subsdk` (`1 203` Б → `7 860` Б, оригинал сохраняется в `subsdk.kaihen`).
+
+Старый загрузчик **`s8n/CivSwitchFS-kaiHEN v6`** (и стандартные сборки с жёстким манифестом размеров `SD_MANIFEST`) проверяют точный размер `subsdk` (`1 203` Б) и **перестают запускать `kaiHEN`** с ошибкой:
+
+```text
+KH: FAILED at stage 'sd-verify': KH: required SD files failed verification: attach(size)
+```
+
+*(Чтобы вернуть запуск на старом загрузчике, нужно восстановить `subsdk.kaihen` → `subsdk`, либо перейти на `SeanHeuc/kaihen 20261219.1` + `Civ-Autoloader v1.6.1-beta`. Версия `Civ-Autoloader v1.7.0-beta` на тестовой консоли не прошла `candidate readback did not confirm the alias`.)*
+
+---
+
 ## Все 5 режимов работы — за что отвечает каждый
 
 | Режим | Что видит игра | Умная защита питания (`charger=1 enough=1` или док) | Пометка | Когда использовать |
@@ -116,6 +137,8 @@
 ---
 
 # Short English Summary
+
+> **Verified ONLY on:** Switch 2 (`23.0.1`) + **`SeanHeuc/kaihen 20261219.1`** + **`SeanHeuc/Civ-Autoloader v1.6.1-beta`**. Older/stock loaders such as `s8n/CivSwitchFS-kaiHEN v6` enforce a hardcoded `subsdk` size check (`1203` B) and **fail to boot** after installing the DockPerf hook (`7860` B): `KH: required SD files failed verification: attach(size)`.
 
 **Unofficial fork** of [bokalmaga/kaiDockPerf](https://github.com/bokalmaga/kaiDockPerf) for Switch 2 (`kaiHEN`), available in **EN / RU / ES**.
 
