@@ -298,11 +298,11 @@ const char *ui_str(UiStr id)
         case S_VALUE_ON: return "on";
         case S_VALUE_OFF: return "off";
         case S_VALUE_SYSTEM: return "system";
-        case S_DESC_MODE: return "Report Docked while plugged in";
+        case S_DESC_MODE: return "Profile: docked, handheld or handheld+";
         case S_DESC_NOTIFY: return "Show on-screen toast when applied";
-        case S_DESC_CPU: return "System CPU scaling (safe)";
-        case S_DESC_GPU: return "Target GPU clock when held";
-        case S_DESC_RAM: return "Target RAM clock when held";
+        case S_DESC_CPU: return "Target CPU clock (up or down)";
+        case S_DESC_GPU: return "Target GPU clock (up or down)";
+        case S_DESC_RAM: return "Target RAM clock (up or down)";
         case S_DESC_ACTIVITY_LOG: return "Write activity log to SD card";
         case S_GAMES_TOTAL_FMT: return "%d games - %d enabled, %d off";
         case S_GAMES_PAGE_FMT: return "Page %d / %d";

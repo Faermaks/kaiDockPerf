@@ -242,37 +242,37 @@ private:
             std::snprintf(lineSensors, sizeof(lineSensors), "%s", TR("Temp: --   Power: --", "Темп.: --   Пит.: --", "Temp: --   Energ.: --"));
         }
 
-        const char* st = "Standby";
+        const char* st = TR("Standby", "Ожидание", "En espera");
         if (client.state == ClientOffline) {
-            st = "Offline (INI fallback)";
+            st = TR("Offline (INI fallback)", "Офлайн (INI)", "Sin conexión (INI)");
         } else if (!hasStatus) {
-            st = "Connecting to backend...";
+            st = TR("Connecting to backend...", "Подключение...", "Conectando...");
         } else {
             // Say why clocks are not held, from the flags every backend sends.
             const uint32_t f = status.flags;
             if (!dockPerfOn) {
-                st = "DockPerf is off";
+                st = TR("DockPerf is off", "DockPerf выключен", "DockPerf apagado");
             } else if (f & DockPerfStatus_Holding) {
-                st = "Holding custom clocks";
+                st = TR("Holding custom clocks", "Частоты удерживаются", "Frecuencias fijadas");
             } else if (!(f & DockPerfStatus_Running)) {
-                st = "No game running";
+                st = TR("No game running", "Игра не запущена", "Sin juego activo");
             } else if (f & DockPerfStatus_Hot) {
-                st = "Too hot: cooling down";
+                st = TR("Too hot: cooling down", "Перегрев: охлаждение", "Muy caliente");
             } else if (!(f & DockPerfStatus_Plugged)) {
-                st = "Plug in the charger";
+                st = TR("Plug in the charger", "Подключите зарядку", "Conecta el cargador");
             } else if (f & DockPerfStatus_RealDocked) {
-                st = "Docked: system clocks";
+                st = TR("Docked: system clocks", "Док: авточастоты", "Dock: auto");
             } else if (!(f & DockPerfStatus_Focus)) {
-                st = "Game not in focus";
+                st = TR("Game not in focus", "Игра свёрнута", "Juego sin foco");
             } else if (f & DockPerfStatus_Failed) {
-                st = "Failed: restart the game";
+                st = TR("Failed: restart the game", "Ошибка: перезапустите игру", "Error: reinicia el juego");
             } else {
-                st = "Waiting to start";
+                st = TR("Waiting to start", "Подготовка...", "Esperando...");
             }
 #ifdef DOCKPERF_STATUS_REASON_SHIFT
             const uint32_t reason = (status.flags >> DOCKPERF_STATUS_REASON_SHIFT) & 0xFFu;
             if (status.flags & DockPerfStatus_Warm) {
-                st = "Warm: GPU stepped down";
+                st = TR("Warm: GPU stepped down", "Нагрев: GPU снижен", "Calor: GPU bajada");
             } else if (reason != 0 && reason < DockPerfReason_Count) {
                 st = kReasonLabels[reason];
             }
@@ -308,8 +308,14 @@ private:
             if (expMem) std::strncat(buf, " [EXP]", sizeof(buf) - std::strlen(buf) - 1);
             memItem->setValue(buf);
         }
-        if (applyItem) { const char *txt = (dirty || limitDirty) ? "Pending changes" : applyNote; if (std::strcmp(txt, lastApplyText) != 0) { std::snprintf(lastApplyText, sizeof(lastApplyText), "%s", txt); applyItem->setValue(lastApplyText); } } if (false) {
-            applyItem->setValue((dirty || limitDirty) ? "Pending changes" : applyNote);
+        if (applyItem) {
+            const char *txt = (dirty || limitDirty)
+                ? TR("Pending changes", "Есть изменения", "Cambios pendientes")
+                : applyNote;
+            if (std::strcmp(txt, lastApplyText) != 0) {
+                std::snprintf(lastApplyText, sizeof(lastApplyText), "%s", txt);
+                applyItem->setValue(lastApplyText);
+            }
         }
         if (limitItem && tempLimit != lastTempLimit) { lastTempLimit = tempLimit;
             if (tempLimit) {

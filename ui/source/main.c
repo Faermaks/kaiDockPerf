@@ -132,7 +132,7 @@ static unsigned visible_length(const char *text)
             if (*text)
                 text++;
         } else {
-            if ((unsigned char)*text >= 0x20 && (unsigned char)*text < 0x7f)
+            if ((unsigned char)*text >= 0x20 && (unsigned char)*text != 0x7f)
                 length++;
             else if (*text == '\t')
                 length++;
@@ -169,7 +169,7 @@ static void copy_visible_range(char *out, size_t size, const char *text,
             continue;
         }
         const unsigned char c = (unsigned char)*text++;
-        if (c < 0x20 || c >= 0x7f)
+        if (c < 0x20 || c == 0x7f)
             continue;
         if (visible >= start && visible < end && used + 1 < size)
             out[used++] = (char)c;
@@ -600,7 +600,8 @@ static void footer(const char *keys)
         ui_append_colored(controls, sizeof(controls), "  ", COL_NEUTRAL);
     }
     ui_append_colored(controls, sizeof(controls), keys, COL_TITLE);
-    ui_append_colored(controls, sizeof(controls), "   + exit", COL_TITLE);
+    ui_append_colored(controls, sizeof(controls), "   ", COL_TITLE);
+    ui_append_colored(controls, sizeof(controls), ui_str(S_KEY_EXIT), COL_TITLE);
     allow_footer_row = true;
     fixed_row(false, controls);
     allow_footer_row = false;
@@ -839,7 +840,9 @@ static void draw_games(void)
             if (entry->extra_builds == 1)
                 snprintf(label, sizeof(label), "%s %s", entry->title, ui_str(S_GAMES_BUILD_ONE));
             else
-                snprintf(label, sizeof(label), "%s (+%d builds)", entry->title, entry->extra_builds);
+                snprintf(label, sizeof(label), "%s ", entry->title);
+                const size_t tlen = strlen(label);
+                snprintf(label + tlen, sizeof(label) - tlen, ui_str(S_GAMES_BUILD_MANY), entry->extra_builds);
         } else
             snprintf(label, sizeof(label), "%s", entry->title);
         char title_row[256];
@@ -864,11 +867,13 @@ static void draw_games(void)
         const char *module = entry->module_allowed ? ui_str(S_APPROVED_YES) : ui_str(S_APPROVED_NO);
         char preset_row[256];
         preset_row[0] = '\0';
-        ui_append_colored(preset_row, sizeof(preset_row), "  Preset", COL_LABEL);
+        ui_append_colored(preset_row, sizeof(preset_row), "  ", COL_LABEL);
+        ui_append_colored(preset_row, sizeof(preset_row), ui_str(S_GAME_PRESET), COL_LABEL);
         ui_append_colored(preset_row, sizeof(preset_row), " : ", COL_ACCENT);
         ui_append_colored(preset_row, sizeof(preset_row), ui_str(S_GAME_PRESET_DEFAULT), COL_NEUTRAL);
         ui_append_colored(preset_row, sizeof(preset_row), "          ", COL_NEUTRAL);
-        ui_append_colored(preset_row, sizeof(preset_row), "Module: ", COL_LABEL);
+        ui_append_colored(preset_row, sizeof(preset_row), ui_str(S_SUPPORT_LABEL), COL_LABEL);
+        ui_append_colored(preset_row, sizeof(preset_row), ": ", COL_LABEL);
         ui_append_colored(preset_row, sizeof(preset_row), module,
                           entry->module_allowed ? COL_GOOD : COL_BAD);
         fixed_row(false, preset_row);
@@ -880,7 +885,7 @@ static void draw_games(void)
         fixed_rowf(false, ui_str(S_GAMES_TOTAL_FMT), grouped_count, allowed,
                    (unsigned)grouped_count - allowed);
         char counter[64];
-        snprintf(counter, sizeof(counter), "%u / %d enabled", allowed, grouped_count);
+        snprintf(counter, sizeof(counter), T("%u / %d enabled", "%u / %d \242\252\253.", "%u / %d act."), allowed, grouped_count);
         char right[96];
         const unsigned len = (unsigned)strlen(counter);
         const unsigned columns = COLUMNS < 80 ? (unsigned)COLUMNS : 80;
@@ -984,12 +989,12 @@ static void draw_builds(void)
             continue;
         char id[33], label[96];
         short_id(app.games[i].build_id, DOCKPERF_BUILD_ID_SIZE, id, sizeof(id));
-        snprintf(label, sizeof(label), "Build ID: %s (%u launches)", id, app.games[i].launches);
+        snprintf(label, sizeof(label), T("Build ID: %s (%u launches)", "Build ID: %s (\247\240\257\343\341\252\256\242: %u)", "Build ID: %s (%u inicios)"), id, app.games[i].launches);
         if (row >= app.build_top && row < app.build_top + visible)
             fixed_row(app.build_row == row, label);
         row++;
     }
-    fixed_rowf(false, "Showing %d-%d of %d builds",
+    fixed_rowf(false, T("Showing %d-%d of %d builds", "\217\256\252\240\247\240\255\256 %d-%d \250\247 %d \241\250\253\244\256\242", "Mostrando %d-%d de %d versiones"),
                count ? app.build_top + 1 : 0,
                count < app.build_top + visible ? count : app.build_top + visible, count);
         footer(T("Up/Down move   A edit   X delete   B back", "\202\242\245\340\345/\202\255\250\247  A \250\247\254\245\255\250\342\354  X \343\244\240\253\250\342\354  B \255\240\247\240\244", "Arriba/Abajo  A editar  X borrar  B volver"));
@@ -1126,9 +1131,9 @@ static void draw_editor(void)
     if (!e->is_default) {
         char field_line[96];
         if (e->whitelist < 0)
-            snprintf(field_line, sizeof(field_line), "Module access unavailable");
+            snprintf(field_line, sizeof(field_line), "%s", T("Module access unavailable", "\204\256\341\342\343\257 \252 \254\256\244\343\253\356 \255\245\244\256\341\342\343\257\245\255", "Acceso al m\363dulo no disponible"));
         else
-            snprintf(field_line, sizeof(field_line), "Module access %s",
+            snprintf(field_line, sizeof(field_line), T("Module access %s", "\204\256\341\342\343\257 \252 \254\256\244\343\253\356: %s", "Acceso al m\363dulo: %s"),
                      e->whitelist ? ui_str(S_APPROVED_YES) : ui_str(S_APPROVED_NO));
         fixed_row(e->row == row, field_line);
         row++;
@@ -1154,16 +1159,16 @@ static void draw_editor(void)
     };
     char context[256];
     if (e->row < FieldCount)
-        snprintf(context, sizeof(context), "Selected: %s. %s", names[e->row], field_help[e->row]);
+        snprintf(context, sizeof(context), "%s: %s. %s", T("Selected", "\202\353\241\340\240\255\256", "Elegido"), names[e->row], field_help[e->row]);
     else if (e->row == FieldCount)
         snprintf(context, sizeof(context), "%s",
                  T("WARNING: extra clocks are untested, saved immediately for UI & overlay.", "\202\215\210\214\200\215\210\205: \244\256\257. \347\240\341\342\256\342\353 \255\245 \257\340\256\242\245\340\245\255\353, \341\256\345\340\240\255\357\356\342\341\357 \341\340\240\247\343.", "AVISO: frecuencias extra sin probar, se guardan al instante."));
     else if (e->is_default && e->row == FieldCount + 1)
         snprintf(context, sizeof(context), "%s", ui_str(S_DESC_ACTIVITY_LOG));
     else if (!e->is_default && e->row == FieldCount + 1)
-        snprintf(context, sizeof(context), "Selected: module access. Changes apply after reboot and starting Kaihen.");
+        snprintf(context, sizeof(context), "%s", T("Module access applies after reboot and starting kaiHEN.", "\204\256\341\342\343\257 \252 \254\256\244\343\253\356: \257\256\341\253\245 \257\245\340\245\247\240\243\340\343\247\252\250 \250 kaiHEN.", "Acceso al m\363dulo: tras reiniciar e iniciar kaiHEN."));
     else
-        snprintf(context, sizeof(context), "Selected: Save Changes.");
+        snprintf(context, sizeof(context), "%s", T("Selected: Save Changes.", "\202\353\241\340\240\255\256: \221\256\345\340\240\255\250\342\354.", "Elegido: Guardar cambios."));
     fixed_row(false, context);
     footer(e->dirty ? T("Up/Down move   Left/Right change   A select   B back drops unsaved changes", "\202\242\245\340\345/\202\255\250\247  \202\253\245\242\256/\202\257\340\240\242\256  A \242\353\241\256\340  B \242\353\345\256\244 (\241\245\247 \341\256\345\340\240\255\245\255\250\357)", "Arriba/Abajo  Izq/Der  A elegir  B volver (sin guardar)")
                     : T("Up/Down move   Left/Right change   A select   B back", "\202\242\245\340\345/\202\255\250\247  \202\253\245\242\256/\202\257\340\240\242\256  A \242\353\241\256\340  B \255\240\247\240\244", "Arriba/Abajo  Izq/Der  A elegir  B volver"));
