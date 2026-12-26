@@ -155,6 +155,7 @@ private:
     tsl::elm::ListItem* gpuItem = nullptr;
     tsl::elm::ListItem* memItem = nullptr;
     tsl::elm::ListItem* limitItem = nullptr;
+    tsl::elm::ListItem* expItem = nullptr;
     tsl::elm::ListItem* applyItem = nullptr;
 
     // Reads the profile the backend has for the current key (the game's, or the default).
@@ -205,7 +206,9 @@ private:
 
     uint32_t lastCpuHz = UINT32_MAX, lastGpuHz = UINT32_MAX, lastMemHz = UINT32_MAX;
     uint32_t lastTempLimit = UINT32_MAX;
-    char lastApplyText[32] = {0};
+    int lastExpOn = -1;
+    bool lastExpCpu = false, lastExpGpu = false, lastExpMem = false;
+    char lastApplyText[48] = {0};
 
     void syncLabels() {
         const char* profStr = modeName(profile.mode);
@@ -283,17 +286,26 @@ private:
         if (modeItem) {
             modeItem->setValue(modeName(profile.mode));
         }
-        char buf[32];
-        if (cpuItem && profile.cpu_hz != lastCpuHz) { lastCpuHz = profile.cpu_hz;
+        char buf[48];
+        const bool expCpu = rates_is_experimental_hz(RateCpu, profile.cpu_hz);
+        const bool expGpu = rates_is_experimental_hz(RateGpu, profile.gpu_hz);
+        const bool expMem = rates_is_experimental_hz(RateMem, profile.mem_hz);
+        if (cpuItem && (profile.cpu_hz != lastCpuHz || expCpu != lastExpCpu)) {
+            lastCpuHz = profile.cpu_hz; lastExpCpu = expCpu;
             formatRateLabel(profile.cpu_hz, buf, sizeof(buf));
+            if (expCpu) std::strncat(buf, " [EXP]", sizeof(buf) - std::strlen(buf) - 1);
             cpuItem->setValue(buf);
         }
-        if (gpuItem && profile.gpu_hz != lastGpuHz) { lastGpuHz = profile.gpu_hz;
+        if (gpuItem && (profile.gpu_hz != lastGpuHz || expGpu != lastExpGpu)) {
+            lastGpuHz = profile.gpu_hz; lastExpGpu = expGpu;
             formatRateLabel(profile.gpu_hz, buf, sizeof(buf));
+            if (expGpu) std::strncat(buf, " [EXP]", sizeof(buf) - std::strlen(buf) - 1);
             gpuItem->setValue(buf);
         }
-        if (memItem && profile.mem_hz != lastMemHz) { lastMemHz = profile.mem_hz;
+        if (memItem && (profile.mem_hz != lastMemHz || expMem != lastExpMem)) {
+            lastMemHz = profile.mem_hz; lastExpMem = expMem;
             formatRateLabel(profile.mem_hz, buf, sizeof(buf));
+            if (expMem) std::strncat(buf, " [EXP]", sizeof(buf) - std::strlen(buf) - 1);
             memItem->setValue(buf);
         }
         if (applyItem) { const char *txt = (dirty || limitDirty) ? "Pending changes" : applyNote; if (std::strcmp(txt, lastApplyText) != 0) { std::snprintf(lastApplyText, sizeof(lastApplyText), "%s", txt); applyItem->setValue(lastApplyText); } } if (false) {
@@ -306,6 +318,13 @@ private:
                 std::snprintf(buf, sizeof(buf), "--");
             }
             limitItem->setValue(buf);
+        }
+        const int expOn = rates_get_experimental() ? 1 : 0;
+        if (expItem && expOn != lastExpOn) {
+            lastExpOn = expOn;
+            expItem->setValue(expOn
+                ? TR("ON (EXPERIM.!)", "ВКЛ (ЭКСПЕР.!)", "SÍ (EXPERIM.!)")
+                : TR("OFF (4 safe)", "ВЫКЛ (4 базов.)", "NO (4 seguras)"));
         }
     }
 
@@ -354,6 +373,7 @@ private:
 
 public:
     DockPerfGui() {
+        rates_load_experimental(DOCKPERF_EXP_PATH);
         client_open(&client);
         refreshData();
         syncLabels();
@@ -369,11 +389,18 @@ public:
 
         list->addItem(new tsl::elm::CustomDrawer([this](tsl::gfx::Renderer* renderer, s32 x, s32 y, s32 w, s32 h) {
             (void)w; (void)h;
-            renderer->drawString(lineApp, false, x + 10, y + 20, 16, renderer->a(tsl::style::color::ColorText));
-            renderer->drawString(lineClocks, false, x + 10, y + 40, 15, renderer->a(tsl::style::color::ColorHighlight));
-            renderer->drawString(lineSensors, false, x + 10, y + 60, 15, renderer->a(tsl::style::color::ColorText));
-            renderer->drawString(lineStatus, false, x + 10, y + 80, 15, renderer->a(tsl::style::color::ColorDescription));
-        }), 94);
+            renderer->drawString(lineApp, false, x + 10, y + 18, 16, renderer->a(tsl::style::color::ColorText));
+            renderer->drawString(lineClocks, false, x + 10, y + 36, 15, renderer->a(tsl::style::color::ColorHighlight));
+            renderer->drawString(lineSensors, false, x + 10, y + 54, 15, renderer->a(tsl::style::color::ColorText));
+            renderer->drawString(lineStatus, false, x + 10, y + 72, 15, renderer->a(tsl::style::color::ColorDescription));
+            if (rates_get_experimental()) {
+                renderer->drawString(
+                    TR("! UNTESTED experim. clocks (crash/heat risk)",
+                       "! НЕ ПРОВЕРЕНО: риск вылета / перегрева",
+                       "! SIN PROBAR: riesgo de fallo / calor"),
+                    false, x + 10, y + 90, 13, renderer->a(tsl::style::color::ColorHighlight));
+            }
+        }), 98);
 
         profileHeader = new tsl::elm::CategoryHeader(targetingGame ? TR("Active Game Profile", "Профиль текущей игры", "Perfil del juego activo") : TR("Default Profile", "Профиль по умолчанию", "Perfil por defecto"));
         list->addItem(profileHeader);
@@ -438,6 +465,29 @@ public:
             return false;
         });
         list->addItem(limitItem);
+
+        expItem = new tsl::elm::ListItem(TR("Exp. Clocks", "Нестанд. частоты", "Frec. experim."), "");
+        expItem->setClickListener([this](u64 keys) {
+            if (keys & HidNpadButton_A) {
+                const bool next = !rates_get_experimental();
+                rates_set_experimental(next);
+                const bool ok = rates_save_experimental(DOCKPERF_EXP_PATH, next);
+                if (!ok) {
+                    std::snprintf(applyNote, sizeof(applyNote), "%s",
+                        TR("Exp save failed", "Ошибка сохранения", "Error al guardar"));
+                } else if (next) {
+                    std::snprintf(applyNote, sizeof(applyNote), "%s",
+                        TR("EXP ON: untested!", "ЭКСП. ВКЛ: осторожно!", "EXP SÍ: ¡sin probar!"));
+                } else {
+                    std::snprintf(applyNote, sizeof(applyNote), "%s",
+                        TR("Safe 4-step mode", "Базовые 4 шага", "Modo seguro (4)"));
+                }
+                syncLabels();
+                return true;
+            }
+            return false;
+        });
+        list->addItem(expItem);
 
         applyItem = new tsl::elm::ListItem(TR("Apply & Save", "Применить и сохранить", "Aplicar y guardar"), "");
         applyItem->setClickListener([this](u64 keys) {

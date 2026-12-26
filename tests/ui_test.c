@@ -203,12 +203,44 @@ static void test_rates(void)
 {
     uint32_t out[RATES_MAX];
     const DockPerfClockRange unknown = { .cap_hz = 2500000000u };
+    // Default (safe) mode: strictly the 4 baseline values from the initial 4-slot edit.
+    assert(!rates_get_experimental());
+    assert(rates_offered(RateCpu, &unknown, out) == 4 &&
+           out[0] == 0 && out[1] == 998400000u && out[2] == 1523200000u && out[3] == 1702400000u);
+    assert(rates_offered(RateGpu, &unknown, out) == 4 &&
+           out[0] == 0 && out[1] == 561000000u && out[2] == 1007250000u && out[3] == 1389750000u);
+    const DockPerfClockRange mem_open = { .cap_hz = 4000000000u };
+    assert(rates_offered(RateMem, &mem_open, out) == 4 &&
+           out[0] == 0 && out[1] == 2133000000u && out[2] == 3200000000u && out[3] == 3750000000u);
+    assert(!rates_is_experimental_hz(RateCpu, 0));
+    assert(!rates_is_experimental_hz(RateCpu, 998400000u));
+    assert(!rates_is_experimental_hz(RateCpu, 1523200000u));
+    assert(!rates_is_experimental_hz(RateCpu, 1702400000u));
+    assert(rates_is_experimental_hz(RateCpu, 512000000u));
+    assert(rates_is_experimental_hz(RateCpu, 1331200000u));
+    assert(rates_is_experimental_hz(RateGpu, 688500000u));
+    assert(rates_is_experimental_hz(RateMem, 2400000000u));
+
+    // Persistence round-trip.
+    char exp_path[320];
+    snprintf(exp_path, sizeof(exp_path), "%s/dockperf-exp.cfg", dir);
+    assert(!rates_load_experimental(exp_path));
+    assert(rates_save_experimental(exp_path, true));
+    assert(rates_load_experimental(exp_path));
+    assert(rates_get_experimental());
+
+    // Experimental mode: all 10 steps, filtered by range/cap.
     assert(rates_offered(RateCpu, &unknown, out) == 10 && out[0] == 0 && out[3] == 998400000u && out[9] == 1702400000u);
-    // The console's range and DockPerf's cap leave out higher rates.
     const DockPerfClockRange cpu = { .list_type = 2, .min_hz = 115200000, .max_hz = 1600000000, .cap_hz = 2500000000u };
     assert(rates_offered(RateCpu, &cpu, out) == 9 && out[8] == 1523200000u);
     const DockPerfClockRange gpu = { .cap_hz = 1007250000u };
     assert(rates_offered(RateGpu, &gpu, out) == 8 && out[3] == 561000000u && out[7] == 1007250000u);
+    assert(rates_offered(RateMem, &mem_open, out) == 10 && out[3] == 2133000000u && out[9] == 3750000000u);
+
+    assert(rates_save_experimental(exp_path, false));
+    assert(!rates_load_experimental(exp_path));
+    assert(!rates_get_experimental());
+
     char text[24];
     rates_format(0, text, sizeof(text));
     assert(!strcmp(text, "system"));

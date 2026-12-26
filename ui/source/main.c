@@ -1026,6 +1026,13 @@ static void draw_editor(void)
         } else {
             field_text(f, e->value[f], value, sizeof(value));
         }
+        const bool is_exp_hz = f >= FieldCpu && e->value[f] > 0 &&
+                               rates_is_experimental_hz(f - FieldCpu, (uint32_t)e->value[f]);
+        if (is_exp_hz) {
+            const size_t len = strlen(value);
+            if (len + 7 < sizeof(value))
+                snprintf(value + len, sizeof(value) - len, " [EXP]");
+        }
         char setting_row[512];
         setting_row[0] = '\0';
         ui_append_colored(setting_row, sizeof(setting_row), " ", COL_LABEL);
@@ -1033,7 +1040,7 @@ static void draw_editor(void)
         snprintf(name_col, sizeof(name_col), "%-18s", names[f]);
         ui_append_colored(setting_row, sizeof(setting_row), name_col, COL_LABEL);
         ui_append_colored(setting_row, sizeof(setting_row), "< ", COL_ACCENT);
-        ui_append_colored(setting_row, sizeof(setting_row), value, COL_TITLE);
+        ui_append_colored(setting_row, sizeof(setting_row), value, is_exp_hz ? COL_WARN : COL_TITLE);
         ui_append_colored(setting_row, sizeof(setting_row), " >", COL_ACCENT);
         fixed_row(e->row == row, setting_row);
         const char *description = ui_str(f == FieldMode ? S_DESC_MODE :
@@ -1050,6 +1057,45 @@ static void draw_editor(void)
             snprintf(description_short, sizeof(description_short), "%s", description);
         ui_append_colored(desc, sizeof(desc), description_short, COL_NEUTRAL);
         fixed_row(false, desc);
+        row++;
+    }
+    {
+        const bool exp_on = rates_get_experimental();
+        char setting_row[512];
+        setting_row[0] = '\0';
+        ui_append_colored(setting_row, sizeof(setting_row), " ", COL_LABEL);
+        char name_col[32];
+        snprintf(name_col, sizeof(name_col), "%-18s", T("Exp. clocks", "\215\245\341\342\240\255\244. \347\240\341\342\256\342\353", "Frec. experim."));
+        ui_append_colored(setting_row, sizeof(setting_row), name_col, exp_on ? COL_WARN : COL_LABEL);
+        ui_append_colored(setting_row, sizeof(setting_row), "< ", COL_ACCENT);
+        ui_append_colored(setting_row, sizeof(setting_row),
+                          exp_on ? T("ON (EXPERIM.!)", "\202\212\213 (\235\212\221\217\205\220.!)", "S\315 (EXPERIM.!)")
+                                 : T("OFF (4 safe)", "\202\233\212\213 (4 \241\240\247\256\242.)", "NO (4 seguras)"),
+                          exp_on ? COL_WARN : COL_TITLE);
+        ui_append_colored(setting_row, sizeof(setting_row), " >", COL_ACCENT);
+        fixed_row(e->row == row, setting_row);
+        if (exp_on) {
+            char warn1[256], warn2[256];
+            warn1[0] = warn2[0] = '\0';
+            ui_append_colored(warn1, sizeof(warn1), "  [ ! ] ", COL_WARN);
+            ui_append_colored(warn1, sizeof(warn1),
+                              T("Extra clocks are UNTESTED & highly experimental!", "\235\342\250 \347\240\341\342\256\342\353 \215\205 \217\220\216\202\205\220\205\215\233 \250 \256\347\245\255\354 \355\252\341\257\245\340\250\254\245\255\342\240\253\354\255\353!", "Estas frecuencias NO est\341n probadas (muy experim.)!"),
+                              COL_WARN);
+            fixed_row(false, warn1);
+            ui_append_colored(warn2, sizeof(warn2), "        ", COL_WARN);
+            ui_append_colored(warn2, sizeof(warn2),
+                              T("Risk of crash, freeze, overheating or throttling.", "\220\250\341\252 \242\353\253\245\342\240, \247\240\242\250\341\240\255\250\357, \257\245\340\245\243\340\245\242\240 \250\253\250 \342\340\256\342\342\253\250\255\243\240.", "Riesgo de fallo, cuelgue, calor o throttling."),
+                              COL_WARN);
+            fixed_row(false, warn2);
+        } else {
+            char desc[256];
+            desc[0] = '\0';
+            ui_append_colored(desc, sizeof(desc), "                    ", COL_NEUTRAL);
+            ui_append_colored(desc, sizeof(desc),
+                              T("4 baseline values; ON unlocks 10 (untested)", "4 \241\240\247\256\242\353\245; \202\212\213 \256\342\252\340\256\245\342 \242\341\245 10 (\255\245 \257\340\256\242\245\340\245\255\256)", "4 seguras; S\315 desbloquea las 10 (sin probar)"),
+                              COL_NEUTRAL);
+            fixed_row(false, desc);
+        }
         row++;
     }
     if (e->is_default) {
@@ -1109,7 +1155,12 @@ static void draw_editor(void)
     char context[256];
     if (e->row < FieldCount)
         snprintf(context, sizeof(context), "Selected: %s. %s", names[e->row], field_help[e->row]);
-    else if (!e->is_default && e->row == FieldCount)
+    else if (e->row == FieldCount)
+        snprintf(context, sizeof(context), "%s",
+                 T("WARNING: extra clocks are untested, saved immediately for UI & overlay.", "\202\215\210\214\200\215\210\205: \244\256\257. \347\240\341\342\256\342\353 \255\245 \257\340\256\242\245\340\245\255\353, \341\256\345\340\240\255\357\356\342\341\357 \341\340\240\247\343.", "AVISO: frecuencias extra sin probar, se guardan al instante."));
+    else if (e->is_default && e->row == FieldCount + 1)
+        snprintf(context, sizeof(context), "%s", ui_str(S_DESC_ACTIVITY_LOG));
+    else if (!e->is_default && e->row == FieldCount + 1)
         snprintf(context, sizeof(context), "Selected: module access. Changes apply after reboot and starting Kaihen.");
     else
         snprintf(context, sizeof(context), "Selected: Save Changes.");
@@ -1490,7 +1541,7 @@ static void open_editor(int game)
 
 static int editor_rows(const Editor *e)
 {
-    return FieldCount + (e->is_default ? 2 : 2 + (e->exists ? 1 : 0));
+    return FieldCount + 3 + (!e->is_default && e->exists ? 1 : 0);
 }
 
 // Cycles a field through its values: "from [default]" first for an exception, then the modes,
@@ -1618,12 +1669,27 @@ static void remove_exception(void)
     say("Removed: the game uses the default settings from its next launch.");
 }
 
+static void toggle_experimental_clocks(void)
+{
+    const bool next = !rates_get_experimental();
+    rates_set_experimental(next);
+    if (!rates_save_experimental(DOCKPERF_EXP_PATH, next)) {
+        say("%s", T("Warning: could not save dockperf-exp.cfg.", "\215\245 \343\244\240\253\256\341\354 \341\256\345\340\240\255\250\342\354 dockperf-exp.cfg.", "No se pudo guardar dockperf-exp.cfg."));
+    } else if (next) {
+        say("%s", T("WARNING: experimental clocks ON (untested, watch temps!).", "\202\215\210\214\200\215\210\205: \255\245\341\342\240\255\244. \347\240\341\342\256\342\353 \202\212\213 (\255\245 \257\340\256\242\245\340\245\255\256!).", "AVISO: frecuencias experimentales ACTIVADAS (sin probar)."));
+    } else {
+        say("%s", T("Experimental clocks OFF (4 baseline values only).", "\215\245\341\342\240\255\244. \347\240\341\342\256\342\353 \202\233\212\213 (\342\256\253\354\252\256 4 \241\240\247\256\242\353\345 \247\255\240\347\245\255\250\357).", "Frecuencias experim. DESACTIVADAS (4 seguras)."));
+    }
+}
+
 static void editor_input(u64 down)
 {
     Editor *e = &app.editor;
     const int rows = editor_rows(e);
-    const int whitelist_row = e->is_default ? -1 : FieldCount;
-    const int save_row = e->is_default ? FieldCount + 1 : FieldCount + 1;
+    const int exp_row = FieldCount;
+    const int activity_row = e->is_default ? FieldCount + 1 : -1;
+    const int whitelist_row = e->is_default ? -1 : FieldCount + 1;
+    const int save_row = FieldCount + 2;
     if (down & HidNpadButton_AnyUp)
         e->row = (e->row + rows - 1) % rows;
     if (down & HidNpadButton_AnyDown)
@@ -1631,7 +1697,9 @@ static void editor_input(u64 down)
     const int step = down & HidNpadButton_AnyRight ? 1 : down & HidNpadButton_AnyLeft ? -1 : 0;
     if (step && e->row < FieldCount)
         change_field(e, e->row, step);
-    if (step && e->is_default && e->row == FieldCount) {
+    if (step && e->row == exp_row)
+        toggle_experimental_clocks();
+    if (step && e->row == activity_row) {
         e->activity_log = !e->activity_log;
         e->dirty = true;
     }
@@ -1646,7 +1714,9 @@ static void editor_input(u64 down)
             remove_exception();
         else if (e->row < FieldCount)
             change_field(e, e->row, 1);
-        else if (e->is_default && e->row == FieldCount) {
+        else if (e->row == exp_row)
+            toggle_experimental_clocks();
+        else if (e->row == activity_row) {
             e->activity_log = !e->activity_log;
             e->dirty = true;
         }
@@ -1841,6 +1911,7 @@ int main(void)
     PadState pad;
     padInitializeDefault(&pad);
 
+    rates_load_experimental(DOCKPERF_EXP_PATH);
     client_open(&app.client);
     reload();
     draw();
