@@ -143,7 +143,7 @@ bool sameKey(const DockPerfKey& a, const DockPerfKey& b) {
 
 class DockPerfHudGui : public tsl::Gui {
 private:
-    DockPerfClient* client = nullptr;
+    Client* client = nullptr;
     FanConfig* fanCfg = nullptr;
     DockPerfStatus status{};
     bool hasStatus = false;
@@ -200,11 +200,11 @@ private:
     }
 
 public:
-    DockPerfHudGui(DockPerfClient* c, FanConfig* f) : client(c), fanCfg(f) {
+    DockPerfHudGui(Client* c, FanConfig* f) : client(c), fanCfg(f) {
         origLayerX = tsl::cfg::LayerPosX;
         origLayerY = tsl::cfg::LayerPosY;
-        ::FullMode = false;
-        ::deactivateOriginalFooter = true;
+        tsl::FullMode = false;
+        tsl::deactivateOriginalFooter = true;
         tsl::hlp::requestForeground(false);
         tsl::gfx::Renderer::get().setLayerPos(0, 0);
         refreshHud();
@@ -212,8 +212,8 @@ public:
 
     ~DockPerfHudGui() override {
         tsl::gfx::Renderer::get().setLayerPos(origLayerX, origLayerY);
-        ::deactivateOriginalFooter = false;
-        ::FullMode = true;
+        tsl::deactivateOriginalFooter = false;
+        tsl::FullMode = true;
         tsl::hlp::requestForeground(true);
     }
 
