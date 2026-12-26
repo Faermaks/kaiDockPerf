@@ -1,133 +1,116 @@
-# kaiDockPerf (Custom Fork v1.0.3.2 — EN / RU / ES)
-
-> **Нумерация версий форка:** `v1.0.3.1` — первая правка (добавлен 4-й слот частоты в `dockperf-ui.nro`); `v1.0.3.2` — текущая сборка (3 языка `EN/RU/ES`, переключатель `Нестанд. частоты`, шрифт `2×2` в стиле `libnx`, фикс `Д/д` и `И/и`, обновлённый бэкенд и `dockperf.nsp`).
+# kaiDockPerf (Custom Fork v1.0.3.3 / v1.0.3.4-beta — EN / RU / ES)
 
 **Неофициальный форк** плагина [bokalmaga/kaiDockPerf](https://github.com/bokalmaga/kaiDockPerf) для **Nintendo Switch 2 (`kaiHEN`)**.
 
-Позволяет вручную управлять частотами **CPU, GPU и RAM** (как **повышать**, так и **понижать**) и подменять режим консоли (**Док / Портатив / Портатив+**), включая работу в доке, в портативе на батарее и на зарядке. Доступен сразу на **3 языках**: **английский (`EN`)**, **русский (`RU`)** и **испанский (`ES`)**.
+> **Версии форка:**
+> - **`v1.0.3.1`** — первая правка (добавлен 4-й слот частоты в `dockperf-ui.nro`).
+> - **`v1.0.3.3` (Stable)** — 3 языка (`EN/RU/ES`), умная защита питания, режимы `портатив+ [EXP]` и `док+ [EXP]`, 4 базовых / 10 экспериментальных шагов частот, пересобранный `dockperf.nsp`.
+> - **`v1.0.3.4-beta` (Pre-release)** — всё из `v1.0.3.3` **+** в режиме **«Нестанд. частоты»** открываются **все аппаратные шаги частот** (`CPU 115.2–1702.4 МГц` с шагом `12.8`, `GPU 306–1389.75 МГц` с шагом `12.75`, `RAM 204–3750 МГц`) + быстрый шаг `L / R` (±10) в редакторе.
 
 > [!CAUTION]
-> **Используйте на свой страх и риск.** Это неофициальное ПО для `kaiHEN`. Оно может вызвать вылет игры, потерю несохранённого прогресса или нагрев консоли. **Всегда делайте бэкап сохранений и оригинальных файлов `kaiHEN` перед установкой.** Не используйте онлайн.
+> **Используйте на свой страх и риск.** Неофициальное ПО для `kaiHEN`. Возможны вылеты, зависания, нагрев или потеря несохранённого прогресса. **Всегда делайте бэкап сохранений и `sd:/kaihen/`.** Не используйте онлайн.
 
 ---
 
-## Что нового в этом форке
+## Все 5 режимов работы — за что отвечает каждый
 
-1. **Управление частотами в обоих направлениях (вверх и вниз):**
-   - Работает в режимах **`Docked` (Док)**, **`Handheld` (Портатив)** и **`Handheld+` (Портатив+)**.
-   - Можно не только разгонять, но и **снижать** частоты (экономия батареи / меньше нагрева).
-2. **Переключатель экспериментальных частот (`Exp. clocks` / `Нестанд. частоты` / `Frec. experim.`):**
-   - **ВЫКЛ (по умолчанию)** — только **4 базовых безопасных значения**:
-     - CPU: `system (0)`, `998.4 МГц`, `1523.2 МГц`, `1702.4 МГц`
-     - GPU: `system (0)`, `561 МГц`, `1007.25 МГц`, `1389.75 МГц`
-     - RAM: `system (0)`, `2133 МГц`, `3200 МГц`, `3750 МГц`
-   - **ВКЛ** — открываются все **10 шагов** на каждый домен (с предупреждением и пометкой **`[EXP]`** на нестандартных частотах). Эти дополнительные частоты **не проверялись на долгую стабильность** и могут вызывать вылеты, зависания или перегрев.
-   - Настройка общая для приложения и оверлея, сохраняется в `sdmc:/kaihen/config/dockperf-exp.cfg`.
-3. **3 языка интерфейса:** `EN`, `RU` (чёткий шрифт `CP866` в стиле стандартного `libnx`), `ES` (`Latin-1`).
-4. **Автоматическая защита от перегрева:** по умолчанию при `75 °C` частоты сбрасываются до системных и возвращаются при остывании до `65 °C`.
+| Режим | Что видит игра | Умная защита питания (`charger=1 enough=1` или док) | Пометка | Когда использовать |
+| --- | --- | --- | --- | --- |
+| **`система`** (`system`) | Системный | Плагин выключен, частоты не трогает | — | Обычная игра без вмешательства |
+| **`док`** (`docked`) | **Док** (`CONSOLE`, `BOOST`) | **ВКЛ** — держит профиль **только на мощной зарядке или в доке** | — | Основной безопасный режим для доковой картинки и частот |
+| **`портатив`** (`handheld`) | **Портатив** (`HANDHELD`, `NORMAL`) | **ВКЛ** — держит профиль **только на мощной зарядке или в доке** | — | Безопасная настройка частот в портативном качестве |
+| **`портатив+`** (`handheld+`) | **Системный портатив** (`HANDHELD`, `NORMAL`) | **ВЫКЛ** — защита снята, работает и **на батарее / слабом USB** | жёлтый **`[EXP]`** | Эксперименты без подмены в док (напр. тесты андерклока CPU от батареи) |
+| **`док+`** (`docked+`) | **Док** (`CONSOLE`, `BOOST`) | **ВЫКЛ** — защита снята, работает и **на батарее / слабом USB** | жёлтый **`[EXP]`** | Эксперименты с доковым режимом без зарядки |
 
----
+### Зачем нужна «умная защита питания» и какие бывают проблемы
 
-## Что за какой файл отвечает (куда копировать на SD-карту)
-
-| Файл в архиве | За что отвечает | Куда класть на SD-карту |
-| --- | --- | --- |
-| `sd/kaihen/plugins/dockperf.nso` | **Главный плагин (бэкенд).** Работает в фоне, держит частоты и следит за температурой. | `sd:/kaihen/plugins/dockperf/dockperf.nso` *(для свежих версий `kaiHEN`, например `20261219.1`)* **или** `sd:/kaihen/plugins/dockperf.nso` *(для старых версий)* |
-| `languages/EN/dockperf-ui.nro` | **Приложение-настройщик (EN)** из `hbmenu`. | `sd:/switch/dockperf-ui.nro` |
-| `languages/RU/dockperf-ui-ru.nro` | **Приложение-настройщик (RU)** из `hbmenu`. | `sd:/switch/dockperf-ui-ru.nro` |
-| `languages/ES/dockperf-ui-es.nro` | **Приложение-настройщик (ES)** из `hbmenu`. | `sd:/switch/dockperf-ui-es.nro` |
-| `languages/EN/dockperf.ovl` | **Быстрый оверлей (EN)** прямо поверх игры (Tesla / Ultrahand). | `sd:/switch/.overlays/dockperf.ovl` |
-| `languages/RU/dockperf-ru.ovl` | **Быстрый оверлей (RU)** прямо поверх игры. | `sd:/switch/.overlays/dockperf-ru.ovl` |
-| `languages/ES/dockperf-es.ovl` | **Быстрый оверлей (ES)** прямо поверх игры. | `sd:/switch/.overlays/dockperf-es.ovl` |
-| `module/subsdk` | **Внутриигровой хук** (нужен, чтобы игра видела режим «Док» в портативе). | **Не копируйте вручную**, если не знаете зачем — приложение ставит его само с бэкапом оригинала в разделе **Поддержка игр**. |
-
-> [!TIP]
-> Можно скопировать только нужный язык (например, `RU`) **или все три сразу** — они не мешают друг другу, но используют одни и те же настройки и один общий бэкенд `dockperf.nso`.
+- **Главная аппаратная особенность Switch 2 (`23.0.1`):** если консоль работает **от батареи (`charger=0`) или слабой зарядки / USB ПК (`enough=0`)**, и при этом запрашиваются доковые частоты (`GPU > 561 МГц`, `RAM > 2133 МГц`) или `APM_MODE_BOOST`, **сама система аппаратно делит реальную частоту CPU ровно пополам (`÷2`)**!
+  - Например: в настройках выбрано `512 МГц` → реально CPU работает на **`256 МГц`**; выбрано `716.8 МГц` → реально **`358 МГц`**.
+  - При этом регистр `clkrst` всё равно показывает `512`/`716.8`, а реальный замер в `nx2-flow` видит половинную частоту.
+- **Что отключают `портатив+ [EXP]` и `док+ [EXP]`:** только **проверку питания (`plugged || real_docked`)**. Температурная защита (`75 °C` пауза / `65 °C` возврат) и проверка фокуса игры остаются включёнными.
+- **Возможные проблемы в `[EXP]` режимах и на нестандартных частотах:**
+  - Деление CPU `÷2` и заметная просадка FPS на батарее / слабом кабеле.
+  - Повышенный нагрев, быстрый разряд батареи, троттлинг.
+  - Вылет или зависание игры на непроверенных промежуточных частотах (особенно **RAM**).
 
 ---
 
-## Как установить и запустить (пошагово)
+## Переключатель «Нестанд. частоты» (`Exp. clocks`)
 
-### Шаг 1. Подготовьте бэкап
-Сохраните копию вашей папки `sd:/kaihen/` на ПК (особенно `sd:/kaihen/config/kaihen.ini` и `sd:/kaihen/bin/attach/subsdk`).
+Общий флаг хранится в `sdmc:/kaihen/config/dockperf-exp.cfg` (`0` / `1`) и синхронизируется между приложением и оверлеем.
 
-### Шаг 2. Скопируйте файлы на SD-карту
-1. Положите `dockperf.nso` в `sd:/kaihen/plugins/dockperf/dockperf.nso` *(для актуального `SeanHeuc/kaihen`)*.
-   > [!IMPORTANT]
-   > **Если в `sd:/kaihen/plugins/dockperf/` уже лежит старый файл `dockperf.nsp` — ОБЯЗАТЕЛЬНО удалите или замените его!** В актуальном `kaiHEN` это кэшированный пакет запуска плагина: если оставить старый `dockperf.nsp`, консоль продолжит грузить **старый бэкенд**, даже когда вы обновили `dockperf.nso`.
-2. Скопируйте нужный `dockperf-ui*.nro` в `sd:/switch/`.
-3. По желанию скопируйте нужный `dockperf*.ovl` в `sd:/switch/.overlays/`.
-
-### Шаг 3. Проверьте `kaihen.ini` (ВАЖНО!)
-Откройте `sd:/kaihen/config/kaihen.ini` и убедитесь, что стоит режим **белого списка**:
-```ini
-[modules]
-attach = 0
-```
-> [!WARNING]
-> **НИКОГДА не включайте хук (`attach = 1`) для игры, через которую запускаете сам `kaiHEN`** (например, Civilization VII)! Иначе `kaiHEN` может перестать загружаться.
-
-### Шаг 4. Перезагрузите консоль и запустите `kaiHEN`
-После запуска `kaiHEN` откройте **`hbmenu` → `dockperf-ui`** (или `dockperf-ui-ru` / `dockperf-ui-es`).
-Вверху должно быть написано: **`DockPerf 1.0  Подключено`** (зелёным).
-
-### Шаг 5. Настройте частоту и игры
-1. Зайдите в **`Поддержка игр` (`Game support`)**:
-   - Нажмите **`Установить / обновить хук DockPerf`** — приложение сделает бэкап стокового `subsdk` и поставит хук.
-   - Поставьте галочку **`[X]`** **только** на те игры, которым нужна подмена режима «Док».
-   - Для применения изменений `kaihen.ini` нужна перезагрузка и повторный запуск `kaiHEN`.
-2. Зайдите в **`Настройки по умолчанию`** (для всех игр) или **`Игры`** (для конкретной игры / билда):
-   - Выберите **Режим**: `система` (ничего не трогать) / `док` / `портатив` / `портатив+`.
-   - Задайте **CPU**, **GPU**, **RAM** (`system` = авто).
-   - Если нужны дополнительные (непроверенные!) шаги — переключите **`Нестанд. частоты`**.
-   - Нажмите **`[ Сохранить ]`**.
-3. Закройте приложение кнопкой **`+`** и запустите игру. Настройки применяются **при старте игры**.
+- **ВЫКЛ (по умолчанию)** — строго **4 базовых значения**:
+  - CPU: `system (0)`, `998.4 МГц`, `1523.2 МГц`, `1702.4 МГц`
+  - GPU: `system (0)`, `561 МГц`, `1007.25 МГц`, `1389.75 МГц`
+  - RAM: `system (0)`, `2133 МГц`, `3200 МГц`, `3750 МГц`
+- **ВКЛ** — открываются дополнительные шаги (**10** в `v1.0.3.3` stable; **все аппаратные шаги** в `v1.0.3.4-beta`: **126** CPU, **87** GPU, **22** RAM), нестандартные значения помечаются жёлтым **`[EXP]`**.
 
 ---
 
-## Что означает каждый пункт главного меню
+## Примеры использования
 
-- **`Статус` (`Status`)** — текущие частоты CPU/GPU/RAM, температура SoC, источник питания (зарядка/батарея), активен ли хук и почему частоты удерживаются или на паузе.
-- **`Игры` (`Games`)** — список игр и билдов (`Build ID`), которые уже запускались. Здесь можно задать личные частоты для конкретной игры/билда или удалить старый билд (`X`).
-- **`Настройки по умолчанию` (`Default settings`)** — общие частоты для всех игр без личного профиля + переключатели **`Нестанд. частоты`** и **`Журнал событий`**.
-- **`Поддержка игр` (`Game support`)** — установка/обновление внутриигрового хука (`subsdk`) и белый список игр, которым разрешено подменять режим «Док».
-- **`Журнал событий` (`Activity log`)** — просмотр и очистка лога `sd:/kaihen/logs/dockperf.log` (полезно, если что-то не сработало).
+- **Игры для Switch 1 (экономия батареи и выше FPS/графика):**
+  На Switch 1 играх часто можно спокойно **понижать CPU** (например, `716.8–998.4 МГц` вместо `1100.8–1523.2`) и при этом **повышать GPU и RAM** (до `1007.25 МГц` / `3200–3750 МГц`). Консоль меньше греется и лучше держит стабильный FPS.
+  - **Нюанс:** из-за сниженного CPU **загрузки уровней будут идти дольше** (автоматического кратковременного буста CPU на время загрузок в плагине пока нет).
+- **Тяжёлые игры Switch 2 на мощной зарядке:**
+  Режим **`док`** (с умной защитой) + `CPU: system` или `1523.2`, `GPU: 1007.25`, `RAM: 3200 / 3750`. Пока зарядка мощная (`charger=1 enough=1`) — делитель `÷2` не срабатывает.
+- **Тихий / холодный портатив:**
+  Режим **`портатив`** (или `портатив+ [EXP]` для тестов от батареи) с пониженными CPU/GPU, без подъёма GPU выше `561` и RAM выше `2133`.
 
 ---
 
 ## Совместимость с `nx2-flow`
 
-Если вы запускаете игру через **`nx2-flow`**, **не включайте два регулятора частот одновременно**:
-- В **`nx2-flow`** выключите **`Docked speeds in handheld` (`handheldboost=off`)** и поставьте **`CPU boost: Game's own`**.
-- Режим картинки (`Console mode`), `FSR`, лимит FPS и `VRR` в `nx2-flow` можно оставлять включёнными — они с `kaiDockPerf` не конфликтуют.
-- **Важно про список игр:** игра, запущенная через `nx2-flow`, появляется внутри игры-донора как **отдельный `Build ID` вверху списка билдов** (самый свежий запуск всегда первый). Настраивайте профиль именно для нужного `Build ID`.
+- **Не включайте два регулятора частот одновременно:** для игр под управлением `kaiDockPerf` в `nx2-flow` ставьте **`Docked speeds in handheld: Off` (`handheldboost=off`)** и **`CPU boost: Game's own`**.
+- Режим картинки (`Console mode`), `FSR`, лимит FPS и `VRR` в `nx2-flow` можно оставлять как удобно.
+- **Билды в меню:** игра, запущенная через `nx2-flow` (LayeredFS), появляется внутри игры-донора как **отдельный `Build ID` в самом верху списка билдов**. Настраивайте профиль именно для нужного `Build ID`.
 
 ---
 
-## Как откатить обратно
+## Установка и обновление (ВАЖНО про `dockperf.nsp`!)
 
-1. Удалите `dockperf.nso` из `sd:/kaihen/plugins/dockperf/` (или `sd:/kaihen/plugins/`), а также `dockperf-ui*.nro` и `dockperf*.ovl`.
-2. Если ставили хук — верните сохранённый стоковый `subsdk` в `sd:/kaihen/bin/attach/subsdk` и восстановите `sd:/kaihen/config/kaihen.ini` из бэкапа.
-3. Перезагрузите консоль.
+| Файл в архиве | Куда класть на SD-карту |
+| --- | --- |
+| `sd/kaihen/plugins/dockperf.nso` | `sd:/kaihen/plugins/dockperf/dockperf.nso` *(новый `kaiHEN`)* |
+| `sd/kaihen/plugins/dockperf.nsp` | `sd:/kaihen/plugins/dockperf/dockperf.nsp` *(кэшированный пакет запуска)* |
+| `languages/EN/dockperf-ui.nro` (или `RU` / `ES`) | `sd:/switch/` |
+| `languages/EN/dockperf.ovl` (или `RU` / `ES`) | `sd:/switch/.overlays/` |
+| `module/subsdk` | **Не копируйте вручную** — ставится из меню **«Поддержка игр»** с бэкапом оригинала |
+
+> [!IMPORTANT]
+> **Критично при обновлении на `SeanHeuc/kaihen`:** если в `sd:/kaihen/plugins/dockperf/` уже лежит **старый `dockperf.nsp`** — **ОБЯЗАТЕЛЬНО удалите или замените его** на новый из релиза! Иначе `kaiHEN` продолжит грузить **старый бэкенд** из `dockperf.nsp`, даже если вы обновили `dockperf.nso`.
+
+### Безопасный старт
+1. Сделайте бэкап `sd:/kaihen/` (особенно `kaihen.ini` и `bin/attach/subsdk`).
+2. Проверьте в `sd:/kaihen/config/kaihen.ini`:
+   ```ini
+   [modules]
+   attach = 0
+   ```
+   > [!WARNING]
+   > **НИКОГДА не включайте хук (`attach = 1`) для игры, через которую запускаете сам `kaiHEN`** (например, Civilization VII)!
+3. Перезагрузите Switch 2 и заново запустите `kaiHEN`.
+4. Откройте `dockperf-ui-ru.nro` (или `EN`/`ES`), настройте **Поддержка игр** (белый список) и профиль, нажмите **`[ Сохранить ]`**, закройте кнопкой `+` и запустите игру.
+
+### Откат
+Удалите `dockperf.nso`, `dockperf.nsp`, `dockperf-ui*.nro`, `dockperf*.ovl`, верните стоковый `subsdk` и `kaihen.ini` из бэкапа и перезагрузите консоль.
 
 ---
 
-## Благодарности / Credits
-
-- Оригинальный плагин: [bokalmaga/kaiDockPerf](https://github.com/bokalmaga/kaiDockPerf)
-- Среда и загрузчик плагинов: `kaiHEN` / `SeanHeuc/kaihen`
-- Лицензия: [LICENSE](LICENSE)
+## Credits & License
+- Original plugin: [bokalmaga/kaiDockPerf](https://github.com/bokalmaga/kaiDockPerf)
+- Runtime: `kaiHEN` / `SeanHeuc/kaihen`
+- License: [LICENSE](LICENSE)
 
 ---
 
 # Short English Summary
 
-**Unofficial fork** of [bokalmaga/kaiDockPerf](https://github.com/bokalmaga/kaiDockPerf) for Nintendo Switch 2 (`kaiHEN`).
+**Unofficial fork** of [bokalmaga/kaiDockPerf](https://github.com/bokalmaga/kaiDockPerf) for Switch 2 (`kaiHEN`), available in **EN / RU / ES**.
 
-- **Raise or lower** CPU, GPU, and RAM clocks in **Docked**, **Handheld**, and **Handheld+** modes.
-- **Experimental clocks toggle** (`Exp. clocks`, saved in `sdmc:/kaihen/config/dockperf-exp.cfg`):
-  - **OFF (default):** 4 baseline values per domain (`CPU: 0, 998.4, 1523.2, 1702.4 MHz`; `GPU: 0, 561, 1007.25, 1389.75 MHz`; `RAM: 0, 2133, 3200, 3750 MHz`).
-  - **ON:** unlocks all 10 steps with an explicit warning and `[EXP]` badges (untested; risk of crashes/overheating/throttling).
-- **3 languages included:** `EN`, `RU` (crisp `CP866` `libnx`-matched bitmap font), and `ES` (`Latin-1`).
-- **Quick install:** copy `sd/kaihen/plugins/dockperf.nso` → `sd:/kaihen/plugins/dockperf/dockperf.nso` (new `kaiHEN`, **and remove any old cached `dockperf.nsp` there so the new backend actually loads!**), desired `languages/<LANG>/dockperf-ui*.nro` → `sd:/switch/`, and optional `dockperf*.ovl` → `sd:/switch/.overlays/`. Keep `[modules] attach = 0` in `kaihen.ini` and **never** whitelist the game you use to start `kaiHEN`.
-- **Using with `nx2-flow`:** set `handheldboost=off` and `CPU boost: Game's own` in `nx2-flow` so both tools do not fight over clocks. Keep `Console mode`, `FSR`, `FPS limit`, and `VRR` as desired.
+- **5 modes:** `system` (off), `docked` (dock spoof + smart power guard ON), `handheld` (handheld + smart power guard ON), `handheld+ [EXP]` (system handheld, guard OFF), `docked+ [EXP]` (dock spoof, guard OFF).
+- **Why smart guard exists:** on Switch 2 (`23.0.1`), requesting docked clocks / `APM_MODE_BOOST` on battery (`charger=0`) or a weak USB charger (`enough=0`) makes the OS **halve real CPU speed (`÷2`)** while `clkrst` still reports the unhalved target. `docked` and `handheld` prevent this; `[EXP]` modes disable the guard with a yellow warning.
+- **Experimental clocks toggle (`dockperf-exp.cfg`):** OFF = 4 safe baseline steps; ON = 10 steps (`v1.0.3.3`) or **all hardware steps** (`v1.0.3.4-beta`: 126 CPU `115.2–1702.4 MHz` / 87 GPU `306–1389.75 MHz` / 22 RAM `204–3750 MHz`, with `L/R` ±10 fast-step in UI).
+- **Switch 1 games tip:** lowering CPU while raising GPU/RAM works nicely for battery/thermals/FPS, though **loading times will be longer** (no automatic load-time CPU boost yet).
+- **Important install note:** on `SeanHeuc/kaihen`, **always replace or delete the cached `dockperf.nsp`** in `sd:/kaihen/plugins/dockperf/` when updating `dockperf.nso`.
+- **With `nx2-flow`:** set `handheldboost=off` and `CPU boost: Game's own`. Keep `Console mode`, `FSR`, `FPS limit`, and `VRR` as desired.
