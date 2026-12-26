@@ -203,8 +203,6 @@ public:
     DockPerfHudGui(Client* c, FanConfig* f) : client(c), fanCfg(f) {
         origLayerX = tsl::cfg::LayerPosX;
         origLayerY = tsl::cfg::LayerPosY;
-        tsl::FullMode = false;
-        tsl::deactivateOriginalFooter = true;
         tsl::hlp::requestForeground(false);
         tsl::gfx::Renderer::get().setLayerPos(0, 0);
         refreshHud();
@@ -212,8 +210,6 @@ public:
 
     ~DockPerfHudGui() override {
         tsl::gfx::Renderer::get().setLayerPos(origLayerX, origLayerY);
-        tsl::deactivateOriginalFooter = false;
-        tsl::FullMode = true;
         tsl::hlp::requestForeground(true);
     }
 
