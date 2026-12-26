@@ -67,18 +67,29 @@
 
 ---
 
-## Установка и обновление (ВАЖНО про `dockperf.nsp`!)
+## Установка и обновление (понятно и по шагам)
 
-| Файл в архиве | Куда класть на SD-карту |
+В каждом релизе лежат **3 отдельных архива — по одному на язык**, чтобы не путаться:
+
+| Архив в Releases | Язык интерфейса |
 | --- | --- |
-| `sd/kaihen/plugins/dockperf.nso` | `sd:/kaihen/plugins/dockperf/dockperf.nso` *(новый `kaiHEN`)* |
-| `sd/kaihen/plugins/dockperf.nsp` | `sd:/kaihen/plugins/dockperf/dockperf.nsp` *(кэшированный пакет запуска)* |
-| `languages/EN/dockperf-ui.nro` (или `RU` / `ES`) | `sd:/switch/` |
-| `languages/EN/dockperf.ovl` (или `RU` / `ES`) | `sd:/switch/.overlays/` |
-| `module/subsdk` | **Не копируйте вручную** — ставится из меню **«Поддержка игр»** с бэкапом оригинала |
+| **`kaiDockPerf-<версия>-RU.zip`** | Русский (`dockperf-ui-ru.nro` + `dockperf-ru.ovl`) |
+| **`kaiDockPerf-<версия>-EN.zip`** | English (`dockperf-ui.nro` + `dockperf.ovl`) |
+| **`kaiDockPerf-<версия>-ES.zip`** | Español (`dockperf-ui-es.nro` + `dockperf-es.ovl`) |
 
-> [!IMPORTANT]
-> **Критично при обновлении на `SeanHeuc/kaihen`:** если в `sd:/kaihen/plugins/dockperf/` уже лежит **старый `dockperf.nsp`** — **ОБЯЗАТЕЛЬНО удалите или замените его** на новый из релиза! Иначе `kaiHEN` продолжит грузить **старый бэкенд** из `dockperf.nsp`, даже если вы обновили `dockperf.nso`.
+### Что внутри каждого архива (уже разложено по нужным папкам SD-карты!)
+- `kaihen/plugins/dockperf/dockperf.nso` — главный плагин (бэкенд)
+- `kaihen/plugins/dockperf/dockperf.nsp` — кэшированный пакет запуска для `SeanHeuc/kaihen`
+- `switch/dockperf-ui*.nro` — приложение настройки (запускается из `hbmenu`)
+- `switch/.overlays/dockperf*.ovl` — быстрый оверлей поверх игры (Tesla / Ultrahand)
+- `module/subsdk` — внутриигровой хук (**вручную копировать не нужно** — приложение ставит его само с бэкапом в разделе **«Поддержка игр»**)
+
+### Как установить (за 30 секунд)
+1. Скачайте **ОДИН** архив нужного языка (например, **`-RU.zip`**) из [Releases](https://github.com/Faermaks/kaiDockPerf/releases).
+2. **Распакуйте содержимое архива прямо в корень SD-карты** с заменой файлов *(папки `kaihen/` и `switch/` сольются с вашими)*.
+   - *Если у вас старый `kaiHEN` (без подпапок плагинов):* положите `dockperf.nso` в `sd:/kaihen/plugins/dockperf.nso`.
+3. > [!IMPORTANT]
+   > **Критично при обновлении на `SeanHeuc/kaihen`:** убедитесь, что **старый `dockperf.nsp`** в `sd:/kaihen/plugins/dockperf/` **заменён новым** (или удалён)! Иначе `kaiHEN` продолжит грузить старый бэкенд, даже если вы обновили `dockperf.nso`.
 
 ### Безопасный старт
 1. Сделайте бэкап `sd:/kaihen/` (особенно `kaihen.ini` и `bin/attach/subsdk`).
@@ -112,5 +123,5 @@
 - **Why smart guard exists:** on Switch 2 (`23.0.1`), requesting docked clocks / `APM_MODE_BOOST` on battery (`charger=0`) or a weak USB charger (`enough=0`) makes the OS **halve real CPU speed (`÷2`)** while `clkrst` still reports the unhalved target. `docked` and `handheld` prevent this; `[EXP]` modes disable the guard with a yellow warning.
 - **Experimental clocks toggle (`dockperf-exp.cfg`):** OFF = 4 safe baseline steps; ON = 10 steps (`v1.0.3.3`) or **all hardware steps** (`v1.0.3.4-beta`: 126 CPU `115.2–1702.4 MHz` / 87 GPU `306–1389.75 MHz` / 22 RAM `204–3750 MHz`, with `L/R` ±10 fast-step in UI).
 - **Switch 1 games tip:** lowering CPU while raising GPU/RAM works nicely for battery/thermals/FPS, though **loading times will be longer** (no automatic load-time CPU boost yet).
-- **Important install note:** on `SeanHeuc/kaihen`, **always replace or delete the cached `dockperf.nsp`** in `sd:/kaihen/plugins/dockperf/` when updating `dockperf.nso`.
+- **Quick install:** download the single archive for your language (`-RU.zip`, `-EN.zip`, or `-ES.zip`), **extract straight to the root of your SD card** (replacing any old `dockperf.nsp` in `sd:/kaihen/plugins/dockperf/`), reboot Switch 2, and start `kaiHEN`.
 - **With `nx2-flow`:** set `handheldboost=off` and `CPU boost: Game's own`. Keep `Console mode`, `FSR`, `FPS limit`, and `VRR` as desired.
