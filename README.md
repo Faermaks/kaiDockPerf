@@ -176,7 +176,8 @@ sd:/
 ├── kaihen/
 │   └── plugins/
 │       └── nx-ovlloader/
-│           └── nx-ovlloader.nso
+│           ├── nx-ovlloader.nso
+│           └── toolbox.json   (с "auto_start": false — см. ниже!)
 └── switch/
     ├── Ultrahand-Reload/
     │   └── Ultrahand-Reload.nro
@@ -193,6 +194,22 @@ sd:/
   - Возвращает управление в игру (`requestForeground(false)`) — кнопки не перехватываются.
   - **Вернуться обратно в меню оверлея:** зажать **`L + R + Вниз`**.
 - **Обновление с `v1.0.3.5-beta` до `v1.0.3.6-beta`:** меняется только `dockperf*.ovl`, поэтому **перезагружать `kaiHEN` не нужно** — достаточно запустить `hbmenu → Ultrahand-Reload`.
+
+> [!TIP]
+> **Если с установленным `nx-ovlloader` появляется чёрный экран / зависание на первом `hbmenu` (`R + A`):**
+> Проверено на Switch 2 (`23.0.1`): автозапуск `nx-ovlloader` при старте `kaiHEN` конфликтует с первым перехватом `hbmenu`, а без него `hbmenu` открывается идеально с 1-го раза.
+>
+> **Решение (штатная настройка `SeanHeuc/kaihen`):** положите рядом с `nx-ovlloader.nso` файл `sd:/kaihen/plugins/nx-ovlloader/toolbox.json`:
+> ```json
+> {
+>   "name": "nx-ovlloader",
+>   "tid": "420000000007E51A",
+>   "requires_reboot": false,
+>   "auto_start": false,
+>   "version": "2.0.4-nx2"
+> }
+> ```
+> При старте `kaiHEN` плагин не автозапустится, `hbmenu` откроется с 1-го раза, а **Ultrahand** можно включать уже после этого из `hbmenu` (через `Ultrahand-Reload` / `OunceShell`).
 
 > [!NOTE]
 > **Про FPS в `Мини-HUD`:** внешний оверлей не имеет доступа к кадровому конвейеру произвольной игры (`nvnQueuePresentTexture`), поэтому показывает всю телеметрию железа без инжекта в процесс игры. Для просмотра FPS/разрешения используйте встроенный оверлей `nx2-flow` (при запуске через *Game loader*, ценой ~13 МБ ОЗУ игры).
@@ -232,5 +249,5 @@ sd:/
 - **Switch 1 games tip:** lowering CPU while raising GPU/RAM works nicely for battery/thermals/FPS, though **loading times will be longer** (no automatic load-time CPU boost yet).
 - **Quick install:** download the single archive for your language (`-RU.zip`, `-EN.zip`, or `-ES.zip`), **extract straight to the root of your SD card** (replacing any old `dockperf.nsp` in `sd:/kaihen/plugins/dockperf/`), reboot Switch 2, and start `kaiHEN`.
 - **Fan curve & modes (`v1.0.3.5-beta+`, hardware verified):** 6 modes (`auto`, `quiet`, `balanced`, `loud`, `fixed`, `custom` 5-point curve at `40/50/60/70/75 °C`) saved in `sd:/kaihen/config/dockperf-fan.cfg`. Mandatory fail-safe: min `20%`, `>=75°C SoC / >=52°C Skin -> >=85%`, `>=80°C / >=55°C -> 100%`. Default is `auto` (stock curve untouched).
-- **Live telemetry & Ultrahand Mini-HUD (`v1.0.3.6-beta+`):** read-only `SoC`, `PCB`, `Skin`, `Fan %`, and `Battery %` in both `dockperf-ui*.nro` and `dockperf*.ovl`. Requires `bokalmaga/nx-ovlloader v2.0.4-nx2` + `bokalmaga/Ultrahand-Overlay v2.6.6-nx2`. Open Ultrahand with `ZL + ZR + Down` (or `L + Down + R-stick`), pick **`DockPerf → Mini-HUD (in-game)`**; hold `L + R + Down` to return to menu. Upgrading `v1.0.3.5-beta -> v1.0.3.6-beta` only replaces `dockperf*.ovl` (no `kaiHEN` reboot needed; run `Ultrahand-Reload`).
+- **Live telemetry & Ultrahand Mini-HUD (`v1.0.3.6-beta+`):** read-only `SoC`, `PCB`, `Skin`, `Fan %`, and `Battery %` in both `dockperf-ui*.nro` and `dockperf*.ovl`. Requires `bokalmaga/nx-ovlloader v2.0.4-nx2` + `bokalmaga/Ultrahand-Overlay v2.6.6-nx2`. Open Ultrahand with `ZL + ZR + Down` (or `L + Down + R-stick`), pick **`DockPerf → Mini-HUD (in-game)`**; hold `L + R + Down` to return to menu. Upgrading `v1.0.3.5-beta -> v1.0.3.6-beta` only replaces `dockperf*.ovl` (no `kaiHEN` reboot needed; run `Ultrahand-Reload`). **First-`hbmenu` freeze tip:** if auto-starting `nx-ovlloader` freezes the first `R + A` launch, add `toolbox.json` with `"auto_start": false` in `sd:/kaihen/plugins/nx-ovlloader/` and start it manually after opening `hbmenu`.
 - **With `nx2-flow`:** set `handheldboost=off` and `CPU boost: Game's own`. Keep `Console mode`, `FSR`, `FPS limit`, and `VRR` as desired. **Donor note:** after booting `kaiHEN`, open `hbmenu` (`R + A`) **first** over your whitelisted donor title (`attach = 1`, e.g. `0400DDB020648000`); the first host stays bound in background (`focus=exit`) and switching donors mid-session requires rebooting `kaiHEN`.
