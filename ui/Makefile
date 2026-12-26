@@ -20,7 +20,7 @@ LIBS := -L$(LIBOUNCE)/lib -lnx
 
 OBJS := $(OUT)/main.o $(OUT)/client.o $(OUT)/games.o $(OUT)/kaihen_ini.o $(OUT)/module.o \
     $(OUT)/rates.o $(OUT)/installed.o $(OUT)/config.o $(OUT)/seen.o $(OUT)/ui_strings.o \
-    $(OUT)/ui_bars.o $(OUT)/module_blob.o
+    $(OUT)/ui_bars.o $(OUT)/fan_cfg.o $(OUT)/telemetry.o $(OUT)/module_blob.o
 
 all: $(OUT)/$(TARGET).nro
 

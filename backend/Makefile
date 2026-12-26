@@ -20,7 +20,7 @@ SOURCES := main config hold policy logsink seen apm_boost apm_io_switch
 CC := $(DEVKITA64)/bin/aarch64-none-elf-gcc
 ELF2NSO := $(DEVKITPRO)/tools/bin/elf2nso
 ARCH := $(SWITCH2_CPU) -mtp=soft -fPIE
-CPPFLAGS += -D__SWITCH__ -D__SWITCH2__ -I../common -I$(KAIHEN_INCLUDE) \
+CPPFLAGS += -D__SWITCH__ -D__SWITCH2__ -I../common -I../ui/source -I$(KAIHEN_INCLUDE) \
     -I$(DEVKITPRO)/portlibs/switch2/include -I$(DEVKITPRO)/libounce/include
 CFLAGS += $(ARCH) -std=gnu11 -O2 -Wall -Wextra -Wformat=2 -Werror \
     -ffunction-sections -fdata-sections -MMD -MP
@@ -28,7 +28,7 @@ LDFLAGS += $(ARCH) -specs=$(DEVKITPRO)/libounce/switch.specs -Wl,--gc-sections
 LDLIBS += -L$(DEVKITPRO)/portlibs/switch2/lib -L$(DEVKITPRO)/libounce/lib \
     -lkaihen_plugin -lounce_core
 
-OBJECTS := $(SOURCES:%=$(BUILD)/%.o)
+OBJECTS := $(SOURCES:%=$(BUILD)/%.o) $(BUILD)/fan_cfg.o
 
 all: $(BUILD)/$(TARGET).nso
 
@@ -36,6 +36,9 @@ $(BUILD):
 	mkdir -p $@
 
 $(BUILD)/%.o: source/%.c | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/fan_cfg.o: ../ui/source/fan_cfg.c | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/$(TARGET).elf: $(OBJECTS)

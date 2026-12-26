@@ -17,6 +17,8 @@
 #include "kaihen_ini.h"
 #include "module.h"
 #include "rates.h"
+#include "fan_cfg.h"
+#include "telemetry.h"
 #include "ui_strings.h"
 #ifndef DOCKPERF_LANG
 #define DOCKPERF_LANG 0
@@ -47,7 +49,7 @@ static bool allow_footer_row;
 // The module this frontend installs: hook/build/subsdk, bundled by source/module_blob.s.
 extern const uint8_t dockperf_module_start[], dockperf_module_end[];
 
-typedef enum { ScreenMenu, ScreenStatus, ScreenGames, ScreenBuilds, ScreenEditor, ScreenModule, ScreenLog } Screen;
+typedef enum { ScreenMenu, ScreenStatus, ScreenGames, ScreenBuilds, ScreenEditor, ScreenFan, ScreenModule, ScreenLog } Screen;
 
 // One field of a profile in the editor. For an exception, -1 means "from [default]".
 enum { FieldMode, FieldNotify, FieldCpu, FieldGpu, FieldMem, FieldCount };
@@ -89,6 +91,9 @@ static struct {
     char message[160];
     bool redraw;
     bool kaihen_ini_readable;
+    FanConfig fan_cfg;
+    int fan_row;
+    bool fan_dirty;
 } app;
 
 //----------------------------------------------------------------------------- helpers
@@ -565,7 +570,7 @@ static void header(const char *title)
     const char *connection = app.client.state == ClientOnline ? T("Connected", "\217\256\244\252\253\356\347\245\255\256", "Conectado") : T("Not connected", "\215\245\342 \341\242\357\247\250", "Sin conexi\363n");
     const bool paused = app.screen == ScreenMenu || app.screen == ScreenEditor ||
                         app.screen == ScreenGames || app.screen == ScreenBuilds ||
-                        app.screen == ScreenModule || app.screen == ScreenLog;
+                        app.screen == ScreenFan || app.screen == ScreenModule || app.screen == ScreenLog;
     const char *boost = app.client.state != ClientOnline ? T("Boost OFF", "\201\343\341\342 \202\233\212\213", "Boost APAG.") :
                         paused ? T("Boost Paused", "\201\343\341\342 \217\240\343\247\240", "Boost Pausa") : app.global.enabled ? T("Boost ON", "\201\343\341\342 \202\212\213", "Boost ACT.") : T("Boost OFF", "\201\343\341\342 \202\233\212\213", "Boost APAG.");
     UiColor boost_role = app.client.state != ClientOnline ? COL_BAD :
@@ -612,8 +617,9 @@ static void draw_menu(void)
 {
     header(ui_str(S_SCREEN_HOME));
     const char *const items[] = { T("Status", "\221\342\240\342\343\341", "Estado"), T("Games", "\210\243\340\353", "Juegos"), T("Default settings", "\215\240\341\342\340\256\251\252\250 \257\256 \343\254\256\253\347\240\255\250\356", "Ajustes por defecto"),
+                                    T("Fan control", "\202\245\255\342\250\253\357\342\256\340", "Ventilador"),
                                     T("Game support", "\217\256\244\244\245\340\246\252\240 \250\243\340", "Soporte de juegos"), T("Activity log", "\206\343\340\255\240\253 \341\256\241\353\342\250\251", "Registro") };
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 6; i++) {
         fixed_row(app.menu_row == i, items[i]);
     }
     printf("\n");
@@ -719,6 +725,25 @@ static void draw_status(void)
         kv_row("Temperature", t_buf, temp_role);
     } else {
         kv_row("Temperature", "Unknown", COL_LABEL);
+    }
+
+    {
+        LiveTelemetry t;
+        telemetry_read(&t);
+        if (t.has_pcb || t.has_skin) {
+            char st_buf[64];
+            snprintf(st_buf, sizeof(st_buf), "PCB: %.1f C   Skin: %.1f C",
+                     t.has_pcb ? (double)t.pcb_c : 0.0,
+                     t.has_skin ? (double)t.skin_c : 0.0);
+            kv_row("PCB / Skin", st_buf, COL_LABEL);
+        }
+        if (t.has_fan || t.has_battery) {
+            char fb_buf[64];
+            snprintf(fb_buf, sizeof(fb_buf), "%s: %.0f%%   %s: %u%%",
+                     T("Fan", "\212\343\253\245\340", "Vent."), t.has_fan ? (double)t.fan_pct : 0.0,
+                     T("Bat", "\201\240\342.", "Bat."), (unsigned)(t.has_battery ? t.battery_pct : 0));
+            kv_row(T("Fan / Battery", "\212\343\253\245\340 / \201\240\342\240\340\245\357", "Vent. / Bater\355a"), fb_buf, COL_TITLE);
+        }
     }
 
     kv_row("Boost",
@@ -1503,6 +1528,145 @@ static void draw_log(void)
     footer(log_footer);
 }
 
+
+static const char *fan_mode_label(uint8_t mode)
+{
+    switch (mode) {
+        case FanMode_Auto:     return T("Auto (stock)", "\200\242\342\256 (\341\342\256\252)", "Auto (stock)");
+        case FanMode_Quiet:    return T("Quiet", "\222\250\345\250\251", "Silencioso");
+        case FanMode_Balanced: return T("Balanced", "\201\240\253\240\255\341", "Equilibrado");
+        case FanMode_Loud:     return T("Loud / Max", "\203\340\256\254\252\250\251", "Fuerte");
+        case FanMode_Fixed:    return T("Fixed %", "\224\250\252\341 %", "Fijo %");
+        case FanMode_Custom:   return T("Custom curve", "\221\242\256\357 \252\340\250\242\240\357", "Curva propia");
+        default:               return "?";
+    }
+}
+
+static void draw_fan(void)
+{
+    header(T("Fan control", "\202\245\255\342\250\253\357\342\256\340", "Ventilador"));
+    LiveTelemetry t;
+    telemetry_read(&t);
+    char live[160];
+    snprintf(live, sizeof(live), "SoC: %.1f C  PCB: %.1f C  Skin: %.1f C  %s: %.0f%%  %s: %u%%",
+             t.has_soc ? (double)t.soc_c : 0.0,
+             t.has_pcb ? (double)t.pcb_c : 0.0,
+             t.has_skin ? (double)t.skin_c : 0.0,
+             T("Fan", "\212\343\253\245\340", "Vent."), t.has_fan ? (double)t.fan_pct : 0.0,
+             T("Bat", "\201\240\342.", "Bat."), (unsigned)(t.has_battery ? t.battery_pct : 0));
+    fixed_row(false, live);
+    fixed_row(false, "");
+
+    uint8_t eff[FAN_CURVE_POINTS];
+    fan_cfg_effective_curve(&app.fan_cfg, eff);
+
+    // Row 0: Mode
+    char rbuf[256];
+    rbuf[0] = '\0';
+    ui_append_colored(rbuf, sizeof(rbuf), " ", COL_LABEL);
+    char ncol[32];
+    snprintf(ncol, sizeof(ncol), "%-18s", T("Fan mode", "\220\245\246\250\254 \252\343\253\245\340\240", "Modo vent."));
+    ui_append_colored(rbuf, sizeof(rbuf), ncol, COL_LABEL);
+    ui_append_colored(rbuf, sizeof(rbuf), "< ", COL_ACCENT);
+    ui_append_colored(rbuf, sizeof(rbuf), fan_mode_label(app.fan_cfg.mode), COL_TITLE);
+    ui_append_colored(rbuf, sizeof(rbuf), " >", COL_ACCENT);
+    fixed_row(app.fan_row == 0, rbuf);
+
+    // Row 1: Fixed %
+    rbuf[0] = '\0';
+    ui_append_colored(rbuf, sizeof(rbuf), " ", COL_LABEL);
+    snprintf(ncol, sizeof(ncol), "%-18s", T("Fixed speed", "\224\250\252\341. \341\252\256\340\256\341\342\354", "Veloc. fija"));
+    ui_append_colored(rbuf, sizeof(rbuf), ncol, COL_LABEL);
+    ui_append_colored(rbuf, sizeof(rbuf), "< ", COL_ACCENT);
+    char vbuf[32];
+    snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)app.fan_cfg.fixed_pct);
+    ui_append_colored(rbuf, sizeof(rbuf), vbuf, app.fan_cfg.mode == FanMode_Fixed ? COL_TITLE : COL_NEUTRAL);
+    ui_append_colored(rbuf, sizeof(rbuf), " >", COL_ACCENT);
+    fixed_row(app.fan_row == 1, rbuf);
+
+    fixed_row(false, "");
+    section_row(T("// CURVE POINTS (custom = editable)", "// \222\216\227\212\210 \212\220\210\202\216\211 (\341\242\256\357 = \254\256\246\255\256 \254\245\255\357\342\354)", "// PUNTOS DE CURVA (propia = editable)"));
+    // Rows 2..6: 40, 50, 60, 70, 75 C
+    for (int i = 0; i < FAN_CURVE_POINTS; i++) {
+        rbuf[0] = '\0';
+        ui_append_colored(rbuf, sizeof(rbuf), " ", COL_LABEL);
+        char tlabel[32];
+        snprintf(tlabel, sizeof(tlabel), "%d C", fan_curve_temps_c[i]);
+        snprintf(ncol, sizeof(ncol), "%-18s", tlabel);
+        ui_append_colored(rbuf, sizeof(rbuf), ncol, COL_LABEL);
+        ui_append_colored(rbuf, sizeof(rbuf), "< ", COL_ACCENT);
+        snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)eff[i]);
+        ui_append_colored(rbuf, sizeof(rbuf), vbuf, app.fan_cfg.mode == FanMode_Custom ? COL_TITLE : COL_NEUTRAL);
+        ui_append_colored(rbuf, sizeof(rbuf), " >", COL_ACCENT);
+        fixed_row(app.fan_row == 2 + i, rbuf);
+    }
+
+    fixed_row(false, "");
+    // Row 7: Save
+    char save[128];
+    save[0] = '\0';
+    ui_append_colored(save, sizeof(save), T("[ Save Changes ]", "[ \221\256\345\340\240\255\250\342\354 ]", "[ Guardar cambios ]"),
+                      app.fan_row == 7 ? COL_HIGHLIGHT : COL_LABEL);
+    fixed_row(false, save);
+    fixed_row(false, "");
+    char warn[160];
+    warn[0] = '\0';
+    ui_append_colored(warn, sizeof(warn), "  [ ! ] ", COL_WARN);
+    ui_append_colored(warn, sizeof(warn),
+                      T("Safety: >=75 C forces >=85%, >=80 C forces 100%.", "\207\240\351\250\342\240: >=75 C -> >=85%, >=80 C -> 100% \242\341\245\243\244\240.", "Protecci\363n: >=75 C -> >=85%, >=80 C -> 100%."),
+                      COL_WARN);
+    fixed_row(false, warn);
+    footer(app.fan_dirty
+        ? T("Up/Down move   Left/Right change   A save   B back (unsaved)", "\202\242\245\340\345/\202\255\250\247  \202\253\245\242\256/\202\257\340\240\242\256  A \341\256\345\340\240\255\250\342\354  B \242\353\345\256\244", "Arriba/Abajo  Izq/Der  A guardar  B volver")
+        : T("Up/Down move   Left/Right change   A save   B back", "\202\242\245\340\345/\202\255\250\247  \202\253\245\242\256/\202\257\340\240\242\256  A \341\256\345\340\240\255\250\342\354  B \255\240\247\240\244", "Arriba/Abajo  Izq/Der  A guardar  B volver"));
+}
+
+static void fan_input(u64 down)
+{
+    const int rows = 8; // 0: mode, 1: fixed, 2..6: curve pts, 7: save
+    if (down & HidNpadButton_AnyUp)
+        app.fan_row = (app.fan_row + rows - 1) % rows;
+    if (down & HidNpadButton_AnyDown)
+        app.fan_row = (app.fan_row + 1) % rows;
+    const int step = down & HidNpadButton_AnyRight ? 1 : down & HidNpadButton_AnyLeft ? -1 : 0;
+    if (step) {
+        if (app.fan_row == 0) {
+            app.fan_cfg.mode = (uint8_t)((app.fan_cfg.mode + step + FanMode_Count) % FanMode_Count);
+            app.fan_dirty = true;
+        } else if (app.fan_row == 1) {
+            int v = (int)app.fan_cfg.fixed_pct + step * 5;
+            if (v < FAN_MIN_PCT) v = FAN_MIN_PCT;
+            if (v > FAN_MAX_PCT) v = FAN_MAX_PCT;
+            app.fan_cfg.fixed_pct = (uint8_t)v;
+            app.fan_cfg.mode = FanMode_Fixed;
+            app.fan_dirty = true;
+        } else if (app.fan_row >= 2 && app.fan_row <= 6) {
+            const int idx = app.fan_row - 2;
+            if (app.fan_cfg.mode != FanMode_Custom) {
+                uint8_t eff[FAN_CURVE_POINTS];
+                fan_cfg_effective_curve(&app.fan_cfg, eff);
+                memcpy(app.fan_cfg.custom_pct, eff, sizeof(eff));
+                app.fan_cfg.mode = FanMode_Custom;
+            }
+            int v = (int)app.fan_cfg.custom_pct[idx] + step * 5;
+            if (v < FAN_MIN_PCT) v = FAN_MIN_PCT;
+            if (v > FAN_MAX_PCT) v = FAN_MAX_PCT;
+            app.fan_cfg.custom_pct[idx] = (uint8_t)v;
+            app.fan_dirty = true;
+        }
+    }
+    if ((down & HidNpadButton_A) && app.fan_row == 7) {
+        if (fan_cfg_save(DOCKPERF_FAN_PATH, &app.fan_cfg)) {
+            app.fan_dirty = false;
+            say("%s", T("Saved fan settings.", "\215\240\341\342\340\256\251\252\250 \252\343\253\245\340\240 \341\256\345\340\240\255\245\255\353.", "Ajustes guardados."));
+        } else {
+            say("%s", T("Could not save dockperf-fan.cfg.", "\216\350\250\241\252\240 \341\256\345\340\240\255\245\255\250\357 dockperf-fan.cfg.", "Error al guardar."));
+        }
+    }
+    if (down & HidNpadButton_B)
+        app.screen = ScreenMenu;
+}
+
 static void draw(void)
 {
     ui_selfcheck_rows = 0;
@@ -1514,6 +1678,7 @@ static void draw(void)
         case ScreenGames: draw_games(); break;
         case ScreenBuilds: draw_builds(); break;
         case ScreenEditor: draw_editor(); break;
+        case ScreenFan: draw_fan(); break;
         case ScreenModule: draw_module(); break;
         case ScreenLog: draw_log(); break;
     }
@@ -1807,14 +1972,19 @@ static void input(u64 down)
     switch (app.screen) {
         case ScreenMenu:
             if (down & HidNpadButton_AnyUp)
-                app.menu_row = (app.menu_row + 4) % 5;
+                app.menu_row = (app.menu_row + 5) % 6;
             if (down & HidNpadButton_AnyDown)
-                app.menu_row = (app.menu_row + 1) % 5;
+                app.menu_row = (app.menu_row + 1) % 6;
             if (down & HidNpadButton_A) {
-                static const Screen targets[] = { ScreenStatus, ScreenGames, ScreenEditor, ScreenModule, ScreenLog };
+                static const Screen targets[] = { ScreenStatus, ScreenGames, ScreenEditor, ScreenFan, ScreenModule, ScreenLog };
                 if (targets[app.menu_row] == ScreenEditor)
                     open_editor(-1);
-                else
+                else if (targets[app.menu_row] == ScreenFan) {
+                    fan_cfg_load(DOCKPERF_FAN_PATH, &app.fan_cfg);
+                    app.fan_dirty = false;
+                    app.fan_row = 0;
+                    app.screen = ScreenFan;
+                } else
                     app.screen = targets[app.menu_row];
                 if (app.screen == ScreenLog)
                     load_log();
@@ -1889,6 +2059,7 @@ static void input(u64 down)
             break;
         }
         case ScreenEditor: editor_input(down); break;
+        case ScreenFan: fan_input(down); break;
         case ScreenModule: module_input(down); break;
         case ScreenLog: {
             const int visible = ROWS - 5;
@@ -1932,6 +2103,8 @@ int main(void)
     padInitializeDefault(&pad);
 
     rates_load_experimental(DOCKPERF_EXP_PATH);
+    fan_cfg_load(DOCKPERF_FAN_PATH, &app.fan_cfg);
+    telemetry_open();
     client_open(&app.client);
     reload();
     draw();
@@ -1943,7 +2116,7 @@ int main(void)
             break;
         input(down);
         const u64 now = armGetSystemTick();
-        const u64 interval = app.screen == ScreenStatus ? armGetSystemTickFreq() :
+        const u64 interval = (app.screen == ScreenStatus || app.screen == ScreenFan) ? armGetSystemTickFreq() :
                              5 * armGetSystemTickFreq();
         const bool refresh = now - last_refresh >= interval;
         if (down || refresh) {
@@ -1954,6 +2127,7 @@ int main(void)
         svcSleepThread(16 * 1000000LL);
     }
     client_close(&app.client);
+    telemetry_close();
     free(app.kaihen_ini);
     clear_log_lines();
     consoleExit(NULL);

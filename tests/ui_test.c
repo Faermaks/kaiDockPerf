@@ -10,6 +10,7 @@
 #include "../ui/source/games.h"
 #include "../ui/source/kaihen_ini.h"
 #include "../ui/source/module.h"
+#include "../ui/source/fan_cfg.h"
 #include "../ui/source/rates.h"
 #include "../ui/source/ui_bars.h"
 
@@ -277,6 +278,35 @@ static void test_game_grouping(void)
     assert(entries[1].program_id == 0x0100000000000000ull);
 }
 
+static void test_fan_cfg(void)
+{
+    FanConfig cfg;
+    fan_cfg_defaults(&cfg);
+    assert(cfg.mode == FanMode_Auto);
+    assert(fan_cfg_target_level(&cfg, 50000, 35000) < 0.0f);
+    cfg.mode = FanMode_Balanced;
+    assert(fan_cfg_target_level(&cfg, 40000, 30000) > 0.24f && fan_cfg_target_level(&cfg, 40000, 30000) < 0.26f);
+    // Midpoint between 50C (35%) and 60C (50%) = 42.5%
+    float mid = fan_cfg_target_level(&cfg, 55000, 35000);
+    assert(mid > 0.42f && mid < 0.43f);
+    // Mandatory thermal fail-safe even in Quiet/Fixed low mode!
+    cfg.mode = FanMode_Fixed;
+    cfg.fixed_pct = 20;
+    assert(fan_cfg_target_level(&cfg, 50000, 35000) < 0.21f);
+    assert(fan_cfg_target_level(&cfg, 75000, 40000) >= 0.849f);
+    assert(fan_cfg_target_level(&cfg, 80000, 40000) >= 0.999f);
+    assert(fan_cfg_target_level(&cfg, 50000, 52000) >= 0.849f);
+    // Persistence round-trip
+    cfg.mode = FanMode_Custom;
+    cfg.custom_pct[0] = 30; cfg.custom_pct[4] = 95;
+    char fpath[320];
+    snprintf(fpath, sizeof(fpath), "%s/dockperf-fan.cfg", dir);
+    assert(fan_cfg_save(fpath, &cfg));
+    FanConfig loaded;
+    assert(fan_cfg_load(fpath, &loaded));
+    assert(loaded.mode == FanMode_Custom && loaded.custom_pct[0] == 30 && loaded.custom_pct[4] == 95);
+}
+
 int main(void)
 {
     snprintf(dir, sizeof(dir), "%s/dockperf-ui-test-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
@@ -287,6 +317,7 @@ int main(void)
     test_game_grouping();
     test_rates();
     test_ui_bars();
+    test_fan_cfg();
     printf("dockperf ui host checks passed: kaihen.ini, module, games, rates.\n");
     return 0;
 }

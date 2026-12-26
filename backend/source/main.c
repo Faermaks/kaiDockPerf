@@ -17,6 +17,7 @@
 #include <kaihen/plugin.h>
 
 #include "config.h"
+#include "fan_cfg.h"
 #include "hold.h"
 #include "apm_boost.h"
 #include "logsink.h"
@@ -883,6 +884,59 @@ fprintf(out, " apm=%d", (int)apm_mode);
 else
 fprintf(out, " service=apm apm_rc=0x%08" PRIx32, (uint32_t)apm_rc);
 const s32 soc_mc = read_temperature(out, services, elapsed_ms);
+static bool fan_inited = false, fan_ctrl_ok = false, tc_ok = false, fan_override_active = false;
+static FanController fan_ctrl;
+static FanConfig fan_cfg;
+static u64 last_fan_reload_ms = 0;
+static float last_fan_applied = -1.0f;
+if (!fan_inited) {
+    fan_inited = true;
+    fan_cfg_defaults(&fan_cfg);
+    fan_cfg_load(DOCKPERF_FAN_PATH, &fan_cfg);
+    if (R_SUCCEEDED(tcInitialize()))
+        tc_ok = true;
+    if (R_SUCCEEDED(fanInitialize()))
+        fan_ctrl_ok = R_SUCCEEDED(fanOpenController(&fan_ctrl, 0x3D000001u));
+}
+if (elapsed_ms - last_fan_reload_ms >= 2000u) {
+    last_fan_reload_ms = elapsed_ms;
+    fan_cfg_load(DOCKPERF_FAN_PATH, &fan_cfg);
+}
+if (fan_ctrl_ok) {
+    s32 skin_mc = INT32_MIN;
+    if (tc_ok) {
+        s32 sk = 0;
+        if (R_SUCCEEDED(tcGetSkinTemperatureMilliC(&sk)))
+            skin_mc = sk;
+    }
+    const float target_lvl = fan_cfg_target_level(&fan_cfg, soc_mc, skin_mc);
+    if (target_lvl < 0.0f) {
+        if (fan_override_active) {
+            if (tc_ok)
+                tcEnableFanControl();
+            fan_override_active = false;
+            last_fan_applied = -1.0f;
+            fputs(" fan_mode=auto", out);
+        }
+    } else {
+        if (!fan_override_active) {
+            if (tc_ok)
+                tcDisableFanControl();
+            fan_override_active = true;
+        }
+        float diff = target_lvl - last_fan_applied;
+        if (diff < 0.0f) diff = -diff;
+        if (last_fan_applied < 0.0f || diff >= 0.01f) {
+            const Result frc = fanControllerSetRotationSpeedLevel(&fan_ctrl, target_lvl);
+            if (R_SUCCEEDED(frc)) {
+                last_fan_applied = target_lvl;
+                fprintf(out, " fan_set=%.2f", (double)target_lvl);
+            } else {
+                fprintf(out, " fan_set_rc=0x%08" PRIx32, (uint32_t)frc);
+            }
+        }
+    }
+}
 static u32 idle_now[ClockCount] = { 0 };
                 static u64 last_idle_clock_ms = 0;
                 u32 now[ClockCount] = { idle_now[0], idle_now[1], idle_now[2] };

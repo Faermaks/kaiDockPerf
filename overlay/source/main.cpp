@@ -29,9 +29,23 @@ namespace ult {
 extern "C" {
 #include "client.h"
 #include "rates.h"
+#include "fan_cfg.h"
+#include "telemetry.h"
 }
 
 namespace {
+
+const char* fanModeName(uint8_t mode) {
+    switch (mode) {
+        case FanMode_Auto:     return TR("Auto", "Авто", "Auto");
+        case FanMode_Quiet:    return TR("Quiet", "Тихий", "Silenc.");
+        case FanMode_Balanced: return TR("Balanced", "Баланс", "Equilib.");
+        case FanMode_Loud:     return TR("Loud", "Громкий", "Fuerte");
+        case FanMode_Fixed:    return TR("Fixed %", "Фикс %", "Fijo %");
+        case FanMode_Custom:   return TR("Custom", "Своя", "Propia");
+        default:               return "?";
+    }
+}
 
 const char* modeName(uint8_t mode) {
     switch (mode) {
@@ -141,12 +155,16 @@ private:
     bool dockPerfOn = true;      // the global Enabled setting
     uint32_t tempLimit = 0;      // degrees C, 0 until read; sent only by Apply & Save
     bool limitDirty = false;
+    FanConfig fanCfg{};
+    bool fanDirty = false;
+    LiveTelemetry telem{};
     u64 lastTick = 0;
     unsigned ticks = 0;
 
     char lineApp[80] = "App ID: None (Home)  Profile: System";
     char lineClocks[96] = "CPU ---  GPU ---  MEM --- MHz";
-    char lineSensors[80] = "Temp: --  Power: --";
+    char lineSensors[96] = "SoC --  PCB --  Skin -- C";
+    char lineFanBat[96] = "Fan --%  Bat --%  Power: --";
     char lineStatus[80] = "Status: Standby";
     char applyNote[48] = "";
 
@@ -157,6 +175,8 @@ private:
     tsl::elm::ListItem* memItem = nullptr;
     tsl::elm::ListItem* limitItem = nullptr;
     tsl::elm::ListItem* expItem = nullptr;
+    tsl::elm::ListItem* fanModeItem = nullptr;
+    tsl::elm::ListItem* fanSpeedItem = nullptr;
     tsl::elm::ListItem* applyItem = nullptr;
 
     // Reads the profile the backend has for the current key (the game's, or the default).
@@ -173,6 +193,7 @@ private:
 
     void refreshData() {
         hasStatus = client_status(&client, &status);
+        telemetry_read(&telem);
         DockPerfGlobal global;
         if ((ticks % 4) == 0 && client_get_global(&client, &global)) {
             dockPerfOn = global.enabled != 0;
@@ -230,18 +251,19 @@ private:
             std::snprintf(lineClocks, sizeof(lineClocks), "CPU ---  GPU ---  MEM --- MHz");
         }
 
-        if (hasStatus) {
-            char temp[32] = "--";
-            if (status.soc_mc != INT32_MIN) {
-                std::snprintf(temp, sizeof(temp), "%d / %d\u00B0C",
-                              static_cast<int>(status.soc_mc / 1000),
-                              static_cast<int>(status.soc_limit_mc / 1000));
-            }
-            std::snprintf(lineSensors, sizeof(lineSensors), TR("Temp: %s   Power: %s", "Темп.: %s   Пит.: %s", "Temp: %s   Energ.: %s"), temp,
-                          (status.flags & DockPerfStatus_Plugged) ? TR("Charger", "Зарядка", "Cargador") : TR("Battery", "Батарея", "Batería"));
-        } else {
-            std::snprintf(lineSensors, sizeof(lineSensors), "%s", TR("Temp: --   Power: --", "Темп.: --   Пит.: --", "Temp: --   Energ.: --"));
-        }
+        const float socC = telem.has_soc ? telem.soc_c :
+            (hasStatus && status.soc_mc != INT32_MIN ? status.soc_mc / 1000.0f : -1.0f);
+        std::snprintf(lineSensors, sizeof(lineSensors), "SoC %.1f  PCB %.1f  Skin %.1f C",
+                      socC >= 0.0f ? socC : 0.0f,
+                      telem.has_pcb ? telem.pcb_c : 0.0f,
+                      telem.has_skin ? telem.skin_c : 0.0f);
+        const char* pwrStr = hasStatus
+            ? ((status.flags & DockPerfStatus_Plugged) ? TR("Charger", "Зарядка", "Cargador") : TR("Battery", "Батарея", "Batería"))
+            : "--";
+        std::snprintf(lineFanBat, sizeof(lineFanBat), "%s %.0f%%   %s %u%%   %s",
+                      TR("Fan", "Кулер", "Vent."), telem.has_fan ? telem.fan_pct : 0.0f,
+                      TR("Bat", "Бат.", "Bat."), static_cast<unsigned>(telem.has_battery ? telem.battery_pct : 0),
+                      pwrStr);
 
         const char* st = TR("Standby", "Ожидание", "En espera");
         if (client.state == ClientOffline) {
@@ -309,8 +331,15 @@ private:
             if (expMem) std::strncat(buf, " [EXP]", sizeof(buf) - std::strlen(buf) - 1);
             memItem->setValue(buf);
         }
+        if (fanModeItem) {
+            fanModeItem->setValue(fanModeName(fanCfg.mode));
+        }
+        if (fanSpeedItem) {
+            std::snprintf(buf, sizeof(buf), "%u%%", static_cast<unsigned>(fanCfg.fixed_pct));
+            fanSpeedItem->setValue(buf);
+        }
         if (applyItem) {
-            const char *txt = (dirty || limitDirty)
+            const char *txt = (dirty || limitDirty || fanDirty)
                 ? TR("Pending changes", "Есть изменения", "Cambios pendientes")
                 : applyNote;
             if (std::strcmp(txt, lastApplyText) != 0) {
@@ -355,13 +384,13 @@ private:
     }
 
     void apply() {
-        if (!dirty && !limitDirty) {
+        if (!dirty && !limitDirty && !fanDirty) {
             std::snprintf(applyNote, sizeof(applyNote), "%s", TR("Nothing to apply", "Нет изменений", "Sin cambios"));
         } else {
             bool ok = true;
             if (dirty) {
                 if (R_SUCCEEDED(client_set_profile(&client, &profile))) {
-                    loadProfile();   // show what the backend stored
+                    loadProfile();
                 } else {
                     ok = false;
                 }
@@ -369,6 +398,13 @@ private:
             if (limitDirty) {
                 if (sendLimit()) {
                     limitDirty = false;
+                } else {
+                    ok = false;
+                }
+            }
+            if (fanDirty) {
+                if (fan_cfg_save(DOCKPERF_FAN_PATH, &fanCfg)) {
+                    fanDirty = false;
                 } else {
                     ok = false;
                 }
@@ -381,6 +417,8 @@ private:
 public:
     DockPerfGui() {
         rates_load_experimental(DOCKPERF_EXP_PATH);
+        fan_cfg_load(DOCKPERF_FAN_PATH, &fanCfg);
+        telemetry_open();
         client_open(&client);
         refreshData();
         syncLabels();
@@ -388,6 +426,7 @@ public:
 
     ~DockPerfGui() override {
         client_close(&client);
+        telemetry_close();
     }
 
     tsl::elm::Element* createUI() override {
@@ -396,10 +435,11 @@ public:
 
         list->addItem(new tsl::elm::CustomDrawer([this](tsl::gfx::Renderer* renderer, s32 x, s32 y, s32 w, s32 h) {
             (void)w; (void)h;
-            renderer->drawString(lineApp, false, x + 10, y + 18, 16, renderer->a(tsl::style::color::ColorText));
-            renderer->drawString(lineClocks, false, x + 10, y + 36, 15, renderer->a(tsl::style::color::ColorHighlight));
-            renderer->drawString(lineSensors, false, x + 10, y + 54, 15, renderer->a(tsl::style::color::ColorText));
-            renderer->drawString(lineStatus, false, x + 10, y + 72, 15, renderer->a(tsl::style::color::ColorDescription));
+            renderer->drawString(lineApp, false, x + 10, y + 16, 15, renderer->a(tsl::style::color::ColorText));
+            renderer->drawString(lineClocks, false, x + 10, y + 33, 15, renderer->a(tsl::style::color::ColorHighlight));
+            renderer->drawString(lineSensors, false, x + 10, y + 50, 14, renderer->a(tsl::style::color::ColorText));
+            renderer->drawString(lineFanBat, false, x + 10, y + 67, 14, renderer->a(tsl::style::color::ColorText));
+            renderer->drawString(lineStatus, false, x + 10, y + 84, 14, renderer->a(tsl::style::color::ColorDescription));
             const bool expMode = profile.mode == DockPerfMode_HandheldPlus ||
                                  profile.mode == DockPerfMode_DockedPlus;
             if (expMode) {
@@ -407,15 +447,15 @@ public:
                     TR("! [EXP] Power guard OFF (battery CPU /2 risk)",
                        "! [EXP] Защита ВЫКЛ (на батарее CPU /2)",
                        "! [EXP] Sin protección (batería CPU /2)"),
-                    false, x + 10, y + 90, 13, renderer->a(tsl::style::color::ColorHighlight));
+                    false, x + 10, y + 101, 13, renderer->a(tsl::style::color::ColorHighlight));
             } else if (rates_get_experimental()) {
                 renderer->drawString(
                     TR("! UNTESTED experim. clocks (crash/heat risk)",
                        "! НЕ ПРОВЕРЕНО: риск вылета / перегрева",
                        "! SIN PROBAR: riesgo de fallo / calor"),
-                    false, x + 10, y + 90, 13, renderer->a(tsl::style::color::ColorHighlight));
+                    false, x + 10, y + 101, 13, renderer->a(tsl::style::color::ColorHighlight));
             }
-        }), 98);
+        }), 110);
 
         profileHeader = new tsl::elm::CategoryHeader(targetingGame ? TR("Active Game Profile", "Профиль текущей игры", "Perfil del juego activo") : TR("Default Profile", "Профиль по умолчанию", "Perfil por defecto"));
         list->addItem(profileHeader);
@@ -503,6 +543,33 @@ public:
             return false;
         });
         list->addItem(expItem);
+
+        fanModeItem = new tsl::elm::ListItem(TR("Fan Mode", "Режим кулера", "Modo vent."), "");
+        fanModeItem->setClickListener([this](u64 keys) {
+            if (keys & HidNpadButton_A) {
+                fanCfg.mode = static_cast<uint8_t>((fanCfg.mode + 1) % FanMode_Count);
+                fanDirty = true;
+                noteCleared();
+                return true;
+            }
+            return false;
+        });
+        list->addItem(fanModeItem);
+
+        fanSpeedItem = new tsl::elm::ListItem(TR("Fan Fixed %", "Фикс кулера %", "Vent. fijo %"), "");
+        fanSpeedItem->setClickListener([this](u64 keys) {
+            if (keys & HidNpadButton_A) {
+                int next = static_cast<int>(fanCfg.fixed_pct) + 10;
+                if (next > FAN_MAX_PCT) next = FAN_MIN_PCT;
+                fanCfg.fixed_pct = static_cast<uint8_t>(next);
+                fanCfg.mode = FanMode_Fixed;
+                fanDirty = true;
+                noteCleared();
+                return true;
+            }
+            return false;
+        });
+        list->addItem(fanSpeedItem);
 
         applyItem = new tsl::elm::ListItem(TR("Apply & Save", "Применить и сохранить", "Aplicar y guardar"), "");
         applyItem->setClickListener([this](u64 keys) {

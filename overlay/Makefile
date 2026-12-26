@@ -29,7 +29,7 @@ LIBS := -L$(LIBOUNCE)/lib -lounce_core -lm
 ULTRA_CPP := $(filter-out %/download_funcs.cpp,$(wildcard $(ULTRA_DIR)/libtesla/source/*.cpp $(ULTRA_DIR)/libultra/source/*.cpp))
 ULTRA_OBJS := $(patsubst $(ULTRA_DIR)/%.cpp,$(OUT)/ultra/%.o,$(ULTRA_CPP))
 
-C_SRCS := ../ui/source/client.c ../ui/source/rates.c ../backend/source/config.c $(ULTRA_DIR)/common/cJSON.c
+C_SRCS := ../ui/source/client.c ../ui/source/rates.c ../ui/source/fan_cfg.c ../ui/source/telemetry.c ../backend/source/config.c $(ULTRA_DIR)/common/cJSON.c
 C_OBJS := $(patsubst ../%.c,$(OUT)/shared/%.o,$(C_SRCS))
 
 OBJS := $(OUT)/main.o $(C_OBJS) $(ULTRA_OBJS)
