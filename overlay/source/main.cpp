@@ -8,6 +8,16 @@
 #ifndef APP_VERSION
 #define APP_VERSION "1.0.6-oc"
 #endif
+#ifndef DOCKPERF_LANG
+#define DOCKPERF_LANG 0
+#endif
+#if DOCKPERF_LANG == 1
+#define TR(en, ru, es) (ru)
+#elif DOCKPERF_LANG == 2
+#define TR(en, ru, es) (es)
+#else
+#define TR(en, ru, es) (en)
+#endif
 
 namespace ult {
     size_t DOWNLOAD_READ_BUFFER{65536};
@@ -25,11 +35,11 @@ namespace {
 
 const char* modeName(uint8_t mode) {
     switch (mode) {
-        case DockPerfMode_System:       return "System";
-        case DockPerfMode_Docked:       return "Docked";
-        case DockPerfMode_Handheld:     return "Handheld";
-        case DockPerfMode_HandheldPlus: return "Handheld+";
-        default:                        return "Unknown";
+        case DockPerfMode_System:       return TR("System", "Система", "Sistema");
+        case DockPerfMode_Docked:       return TR("Docked", "Док", "Dock");
+        case DockPerfMode_Handheld:     return TR("Handheld", "Портатив", "Portátil");
+        case DockPerfMode_HandheldPlus: return TR("Handheld+", "Портатив+", "Portátil+");
+        default:                        return TR("Unknown", "Неизвестно", "Desconocido");
     }
 }
 
@@ -63,7 +73,7 @@ uint32_t nextOfferedRate(Client* client, int clockIdx, uint32_t currentHz) {
 
 void formatRateLabel(uint32_t hz, char* out, size_t outSize) {
     if (hz == 0) {
-        std::snprintf(out, outSize, "System (Auto)");
+        std::snprintf(out, outSize, "%s", TR("System (Auto)", "Система (Авто)", "Sistema (Auto)"));
     } else {
         rates_format(hz, out, outSize);
     }
@@ -72,10 +82,21 @@ void formatRateLabel(uint32_t hz, char* out, size_t outSize) {
 #ifdef DOCKPERF_STATUS_REASON_SHIFT   // newer backends also say why clocks are not held
 // Why clocks are or are not held, indexed by DockPerfReason (index 0 = an older backend).
 const char* const kReasonLabels[DockPerfReason_Count] = {
-    "Standby", "Holding custom clocks", "No game running", "DockPerf is off",
-    "This mode does not hold clocks", "Cannot find the game", "Game not in focus", "Plug in the charger",
-    "Power mode unknown", "Docked: system clocks", "Battery below floor", "No temperature reading",
-    "Too hot: cooling down", "Clock change failed", "Waiting to start",
+    TR("Standby", "Ожидание", "En espera"),
+    TR("Holding custom clocks", "Частоты удерживаются", "Frecuencias fijadas"),
+    TR("No game running", "Игра не запущена", "Sin juego activo"),
+    TR("DockPerf is off", "DockPerf выключен", "DockPerf apagado"),
+    TR("This mode does not hold clocks", "Режим не держит частоты", "Este modo no fija"),
+    TR("Cannot find the game", "Игра не найдена", "Juego no encontrado"),
+    TR("Game not in focus", "Игра свёрнута", "Juego sin foco"),
+    TR("Plug in the charger", "Подключите зарядку", "Conecta el cargador"),
+    TR("Power mode unknown", "Питание неизвестно", "Energía desconocida"),
+    TR("Docked: system clocks", "Док: авточастоты", "Dock: auto"),
+    TR("Battery below floor", "Низкий заряд", "Batería baja"),
+    TR("No temperature reading", "Нет данных темп.", "Sin lectura temp."),
+    TR("Too hot: cooling down", "Перегрев: охлаждение", "Muy caliente"),
+    TR("Clock change failed", "Ошибка смены частот", "Fallo de reloj"),
+    TR("Waiting to start", "Подготовка...", "Esperando..."),
 };
 #endif
 
@@ -189,10 +210,10 @@ private:
     void syncLabels() {
         const char* profStr = modeName(profile.mode);
         if (hasStatus && (status.flags & DockPerfStatus_Running) && status.program_id != 0) {
-            std::snprintf(lineApp, sizeof(lineApp), "App: %016llX  Profile: %s",
+            std::snprintf(lineApp, sizeof(lineApp), TR("App: %016llX  Profile: %s", "Игра: %016llX  Режим: %s", "App: %016llX  Perfil: %s"),
                           static_cast<unsigned long long>(status.program_id), profStr);
         } else {
-            std::snprintf(lineApp, sizeof(lineApp), "App ID: None (Home)  Profile: %s", profStr);
+            std::snprintf(lineApp, sizeof(lineApp), TR("App ID: None (Home)  Profile: %s", "Игра: нет (Меню)  Режим: %s", "App: ninguna (Home)  Perfil: %s"), profStr);
         }
 
         if (hasStatus && (status.cpu_hz || status.gpu_hz || status.mem_hz)) {
@@ -212,10 +233,10 @@ private:
                               static_cast<int>(status.soc_mc / 1000),
                               static_cast<int>(status.soc_limit_mc / 1000));
             }
-            std::snprintf(lineSensors, sizeof(lineSensors), "Temp: %s   Power: %s", temp,
-                          (status.flags & DockPerfStatus_Plugged) ? "Charger" : "Battery");
+            std::snprintf(lineSensors, sizeof(lineSensors), TR("Temp: %s   Power: %s", "Темп.: %s   Пит.: %s", "Temp: %s   Energ.: %s"), temp,
+                          (status.flags & DockPerfStatus_Plugged) ? TR("Charger", "Зарядка", "Cargador") : TR("Battery", "Батарея", "Batería"));
         } else {
-            std::snprintf(lineSensors, sizeof(lineSensors), "Temp: --   Power: --");
+            std::snprintf(lineSensors, sizeof(lineSensors), "%s", TR("Temp: --   Power: --", "Темп.: --   Пит.: --", "Temp: --   Energ.: --"));
         }
 
         const char* st = "Standby";
@@ -254,10 +275,10 @@ private:
             }
 #endif
         }
-        std::snprintf(lineStatus, sizeof(lineStatus), "Status: %s", st);
+        std::snprintf(lineStatus, sizeof(lineStatus), TR("Status: %s", "Статус: %s", "Estado: %s"), st);
 
         if (profileHeader) {
-            profileHeader->setText(targetingGame ? "Active Game Profile" : "Default Profile");
+            profileHeader->setText(targetingGame ? TR("Active Game Profile", "Профиль текущей игры", "Perfil del juego activo") : TR("Default Profile", "Профиль по умолчанию", "Perfil por defecto"));
         }
         if (modeItem) {
             modeItem->setValue(modeName(profile.mode));
@@ -309,7 +330,7 @@ private:
 
     void apply() {
         if (!dirty && !limitDirty) {
-            std::snprintf(applyNote, sizeof(applyNote), "Nothing to apply");
+            std::snprintf(applyNote, sizeof(applyNote), "%s", TR("Nothing to apply", "Нет изменений", "Sin cambios"));
         } else {
             bool ok = true;
             if (dirty) {
@@ -326,7 +347,7 @@ private:
                     ok = false;
                 }
             }
-            std::snprintf(applyNote, sizeof(applyNote), ok ? "Saved" : "Failed");
+            std::snprintf(applyNote, sizeof(applyNote), "%s", ok ? TR("Saved", "Сохранено", "Guardado") : TR("Failed", "Ошибка", "Error"));
         }
         syncLabels();
     }
@@ -354,10 +375,10 @@ public:
             renderer->drawString(lineStatus, false, x + 10, y + 80, 15, renderer->a(tsl::style::color::ColorDescription));
         }), 94);
 
-        profileHeader = new tsl::elm::CategoryHeader(targetingGame ? "Active Game Profile" : "Default Profile");
+        profileHeader = new tsl::elm::CategoryHeader(targetingGame ? TR("Active Game Profile", "Профиль текущей игры", "Perfil del juego activo") : TR("Default Profile", "Профиль по умолчанию", "Perfil por defecto"));
         list->addItem(profileHeader);
 
-        modeItem = new tsl::elm::ListItem("Mode", "Docked");
+        modeItem = new tsl::elm::ListItem(TR("Mode", "Режим", "Modo"), TR("Docked", "Док", "Dock"));
         modeItem->setClickListener([this](u64 keys) {
             if (keys & HidNpadButton_A) {
                 profile.mode = nextMode(profile.mode);
@@ -405,7 +426,7 @@ public:
         });
         list->addItem(memItem);
 
-        limitItem = new tsl::elm::ListItem("Temp Limit", "--");
+        limitItem = new tsl::elm::ListItem(TR("Temp Limit", "Лимит темп.", "Límite temp."), "--");
         limitItem->setClickListener([this](u64 keys) {
             if ((keys & HidNpadButton_A) && tempLimit) {
                 tempLimit = lowerTempLimit(tempLimit);
@@ -418,7 +439,7 @@ public:
         });
         list->addItem(limitItem);
 
-        applyItem = new tsl::elm::ListItem("Apply & Save", "");
+        applyItem = new tsl::elm::ListItem(TR("Apply & Save", "Применить и сохранить", "Aplicar y guardar"), "");
         applyItem->setClickListener([this](u64 keys) {
             if (keys & HidNpadButton_A) {
                 apply();

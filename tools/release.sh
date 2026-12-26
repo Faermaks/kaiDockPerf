@@ -1,59 +1,54 @@
 #!/bin/sh
-# Builds the three parts in the ounce-devkit image, runs the host checks and packs a release zip
-# laid out as the SD card is. Run from anywhere:
-#   sh tools/release.sh [version]          # version defaults to the git description
-# Needs Docker, the ounce-devkit:latest image (see README.md, "Build") and a host C compiler.
 set -e
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 version=${1:-$(git describe --tags --always --dirty)}
 version=${version#v}
 case "$version" in
-  ''|.*|*..*|*.)
-    echo "invalid version: use a non-empty filename-safe version" >&2
-    exit 2
-    ;;
-  *[!A-Za-z0-9._+-]*)
-    echo "invalid version: use only letters, digits, dot, underscore, plus or hyphen" >&2
-    exit 2
-    ;;
+  ''|.*|*..*|*.) echo "invalid version" >&2; exit 2 ;;
+  *[!A-Za-z0-9._+-]*) echo "invalid version" >&2; exit 2 ;;
 esac
-if [ "${#version}" -gt 220 ]; then
-  echo "invalid version: too long" >&2
-  exit 2
-fi
+[ "${#version}" -le 220 ] || { echo "invalid version" >&2; exit 2; }
 image=${DEVKIT_IMAGE:-ounce-devkit:latest}
-
-rm -rf backend/build hook/build ui/build    # a clean build, and the version in the nacp
-for d in backend hook ui overlay; do    # ui carries hook/build/subsdk: build hook first
-  docker run --rm --user "$(id -u):$(id -g)" -v "$root":/work -w /work "$image" \
-    make -C "$d" DEVKITPRO=/opt/devkitpro VERSION="$version"
-done
-sh tests/run.sh
 
 out=$root/dist
 stage=$out/kaiDockPerf-$version
-rm -rf "$stage" "$stage.zip"
-mkdir -p "$stage/sd/kaihen/plugins" "$stage/sd/switch/.overlays" "$stage/module"
+rm -rf "$stage" "$stage.zip" backend/build hook/build ui/build overlay/build
+mkdir -p "$stage/sd/kaihen/plugins" "$stage/sd/switch/.overlays" "$stage/module"          "$stage/languages/EN" "$stage/languages/RU" "$stage/languages/ES"
+
+# Build shared backend & hook once
+for d in backend hook; do
+  docker run --rm --user "$(id -u):$(id -g)" -v "$root":/work -w /work "$image"     make -C "$d" DEVKITPRO=/opt/devkitpro VERSION="$version"
+done
+
+# Build EN (0), RU (1), ES (2) frontends & overlays
+for pair in "0:EN:" "1:RU:-ru" "2:ES:-es"; do
+  lid=${pair%%:*}
+  rest=${pair#*:}
+  lname=${rest%%:*}
+  sfx=${rest#*:}
+  rm -rf ui/build overlay/build
+  for d in ui overlay; do
+    docker run --rm --user "$(id -u):$(id -g)" -v "$root":/work -w /work "$image"       make -C "$d" DEVKITPRO=/opt/devkitpro VERSION="$version" LANG_ID="$lid"
+  done
+  cp ui/build/dockperf-ui.nro "$stage/languages/$lname/dockperf-ui$sfx.nro"
+  cp overlay/build/dockperf.ovl "$stage/languages/$lname/dockperf$sfx.ovl"
+done
+
+sh tests/run.sh
+
 cp backend/build/dockperf.nso "$stage/sd/kaihen/plugins/"
-cp ui/build/dockperf-ui.nro "$stage/sd/switch/"
-cp overlay/build/dockperf.ovl "$stage/sd/switch/.overlays/"
-# Not under sd/: copied over kaiHEN's attach module it would replace it without keeping it.
-# The frontend installs it and keeps kaiHEN's; this copy is for installing by hand.
+cp "$stage/languages/EN/dockperf-ui.nro" "$stage/sd/switch/dockperf-ui.nro"
+cp "$stage/languages/EN/dockperf.ovl" "$stage/sd/switch/.overlays/dockperf.ovl"
 cp hook/build/subsdk "$stage/module/"
 cp README.md LICENSE "$stage/"
 cat > "$stage/INSTALL.txt" <<EOF
-kaiDockPerf $version
+kaiDockPerf $version (EN / RU / ES, 10 clock presets, docked/handheld/handheld+)
 
-Copy the contents of sd/ to the root of the SD card:
-  sd/kaihen/plugins/dockperf.nso   backend plugin
-  sd/switch/dockperf-ui.nro        frontend, started from hbmenu
-
-Then open DockPerf from hbmenu and use "Module and whitelist" to install the in-game module.
-module/subsdk is the same module, for installing by hand: see README.md, "Install".
-
-Needs kaiHEN 20261201.1 (the version tested). Read the disclaimer in README.md first.
+languages/EN/dockperf-ui.nro + dockperf.ovl      (English)
+languages/RU/dockperf-ui-ru.nro + dockperf-ru.ovl (Russian, embedded CP866 font)
+languages/ES/dockperf-ui-es.nro + dockperf-es.ovl (Spanish, embedded Latin-1 font)
+sd/kaihen/plugins/dockperf.nso                    (shared backend)
 EOF
-(cd "$out" && rm -f "kaiDockPerf-$version.zip" && \
-  zip -qr "kaiDockPerf-$version.zip" "kaiDockPerf-$version")
+(cd "$out" && rm -f "kaiDockPerf-$version.zip" &&   zip -qr "kaiDockPerf-$version.zip" "kaiDockPerf-$version")
 echo "$out/kaiDockPerf-$version.zip"

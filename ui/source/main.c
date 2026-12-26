@@ -18,6 +18,20 @@
 #include "module.h"
 #include "rates.h"
 #include "ui_strings.h"
+#ifndef DOCKPERF_LANG
+#define DOCKPERF_LANG 0
+#endif
+#if DOCKPERF_LANG == 1
+#include "font_ru.h"
+static ConsoleFont dockperf_custom_font = { dockperf_font_ru, 0, 256, 16, 16 };
+#define T(en, ru, es) (ru)
+#elif DOCKPERF_LANG == 2
+#include "font_es.h"
+static ConsoleFont dockperf_custom_font = { dockperf_font_es, 0, 256, 16, 16 };
+#define T(en, ru, es) (es)
+#else
+#define T(en, ru, es) (en)
+#endif
 
 #define SEEN_PATH "sdmc:/kaihen/config/dockperf-seen.ini"
 #define KAIHEN_INI_PATH "sdmc:/kaihen/config/kaihen.ini"
@@ -412,16 +426,16 @@ static bool write_text(const char *path, const char *text)
 
 static const char *mode_name(int64_t mode)
 {
-    return mode == DockPerfMode_Docked ? "docked" :
-           mode == DockPerfMode_Handheld ? "handheld" :
-           mode == DockPerfMode_HandheldPlus ? "handheld+" : "system";
+    return mode == DockPerfMode_Docked ? T("docked", "\xa4\xae\xaa", "dock") :
+           mode == DockPerfMode_Handheld ? T("handheld", "\xaf\xae\xe0\xe2\xa0\xe2\xa8\xa2", "port\xe1til") :
+           mode == DockPerfMode_HandheldPlus ? T("handheld+", "\xaf\xae\xe0\xe2\xa0\xe2\xa8\xa2+", "port\xe1til+") : T("system", "\xe1\xa8\xe1\xe2\xa5\xac\xa0", "sistema");
 }
 
 static void field_text(int field, int64_t value, char *out, unsigned size)
 {
     switch (field) {
         case FieldMode: snprintf(out, size, "%s", mode_name(value)); break;
-        case FieldNotify: snprintf(out, size, "%s", value ? "on" : "off"); break;
+        case FieldNotify: snprintf(out, size, "%s", value ? ui_str(S_VALUE_ON) : ui_str(S_VALUE_OFF)); break;
         default: rates_format((uint32_t)value, out, size); break;
     }
 }
@@ -547,12 +561,12 @@ static void header(const char *title)
 {
     (void)title;
     consoleClear();
-    const char *connection = app.client.state == ClientOnline ? "Connected" : "Not connected";
+    const char *connection = app.client.state == ClientOnline ? T("Connected", "\x8f\xae\xa4\xaa\xab\xee\xe7\xa5\xad\xae", "Conectado") : T("Not connected", "\x8d\xa5\xe2 \xe1\xa2\xef\xa7\xa8", "Sin conexi\xf3n");
     const bool paused = app.screen == ScreenMenu || app.screen == ScreenEditor ||
                         app.screen == ScreenGames || app.screen == ScreenBuilds ||
                         app.screen == ScreenModule || app.screen == ScreenLog;
-    const char *boost = app.client.state != ClientOnline ? "Boost OFF" :
-                        paused ? "Boost Paused" : app.global.enabled ? "Boost ON" : "Boost OFF";
+    const char *boost = app.client.state != ClientOnline ? T("Boost OFF", "\x81\xe3\xe1\xe2 \x82\x9b\x8a\x8b", "Boost APAG.") :
+                        paused ? T("Boost Paused", "\x81\xe3\xe1\xe2 \x8f\xa0\xe3\xa7\xa0", "Boost Pausa") : app.global.enabled ? T("Boost ON", "\x81\xe3\xe1\xe2 \x82\x8a\x8b", "Boost ACT.") : T("Boost OFF", "\x81\xe3\xe1\xe2 \x82\x9b\x8a\x8b", "Boost APAG.");
     UiColor boost_role = app.client.state != ClientOnline ? COL_BAD :
                          paused ? COL_WARN : app.global.enabled ? COL_GOOD : COL_BAD;
     char title_row[256];
@@ -595,13 +609,13 @@ static void footer(const char *keys)
 static void draw_menu(void)
 {
     header(ui_str(S_SCREEN_HOME));
-    static const char *const items[] = { "Status", "Games", "Default settings",
-                                         "Game support", "Activity log" };
+    const char *const items[] = { T("Status", "\x91\xe2\xa0\xe2\xe3\xe1", "Estado"), T("Games", "\x88\xa3\xe0\xeb", "Juegos"), T("Default settings", "\x8d\xa0\xe1\xe2\xe0\xae\xa9\xaa\xa8 \xaf\xae \xe3\xac\xae\xab\xe7\xa0\xad\xa8\xee", "Ajustes por defecto"),
+                                    T("Game support", "\x8f\xae\xa4\xa4\xa5\xe0\xa6\xaa\xa0 \xa8\xa3\xe0", "Soporte de juegos"), T("Activity log", "\x86\xe3\xe0\xad\xa0\xab \xe1\xae\xa1\xeb\xe2\xa8\xa9", "Registro") };
     for (int i = 0; i < 5; i++) {
         fixed_row(app.menu_row == i, items[i]);
     }
     printf("\n");
-    wrapped_text("Changes apply when a game starts. Close the game before opening this app.", "  ", 2);
+    wrapped_text(T("Changes apply when a game starts. Close the game before opening this app.", "\x88\xa7\xac\xa5\xad\xa5\xad\xa8\xef \xaf\xe0\xa8\xac\xa5\xad\xef\xee\xe2\xe1\xef \xaf\xe0\xa8 \xe1\xe2\xa0\xe0\xe2\xa5 \xa8\xa3\xe0\xeb. \x87\xa0\xaa\xe0\xae\xa9\xe2\xa5 \xa8\xa3\xe0\xe3 \xaf\xa5\xe0\xa5\xa4 \xad\xa0\xe1\xe2\xe0\xae\xa9\xaa\xae\xa9.", "Los cambios se aplican al iniciar el juego. Cierra el juego antes de abrir esto."), "  ", 2);
     if (app.client.state == ClientOffline)
         wrapped_text("The settings service did not answer. Changes save directly to the settings file.",
                      "  ", 2);
@@ -651,7 +665,7 @@ static void draw_status(void)
         wrapped_text("Live status is unavailable while the settings service is offline.", "  ", 2);
         if (app.client.state == ClientMismatch)
             wrapped_text("The app and service are incompatible. Update both together.", "  ", 2);
-        footer("B back");
+        footer(T("B back", "B \xad\xa0\xa7\xa0\xa4", "B volver"));
         return;
     }
     DockPerfStatus s;
@@ -660,7 +674,7 @@ static void draw_status(void)
     client_log_info(&app.client, &log);
     if (!ok) {
         fixed_row(false, "Could not read the current status. Return and try again.");
-        footer("B back");
+        footer(T("B back", "B \xad\xa0\xa7\xa0\xa4", "B volver"));
         return;
     }
     char game_label[GAME_NAME_SIZE] = "No game";
@@ -797,7 +811,7 @@ static void draw_status(void)
     fixed_row(false, "");
     fixed_rowf(false, "  %s; %u lines lost",
                log.enabled ? ui_str(S_LOG_ON) : ui_str(S_LOG_OFF), (unsigned)log.lost);
-    footer("B back   (status refreshes every second)");
+    footer(T("B back   (status refreshes every second)", "B \xad\xa0\xa7\xa0\xa4   (\xae\xa1\xad\xae\xa2\xab\xef\xa5\xe2\xe1\xef \xaa\xa0\xa6\xa4\xe3\xee \xe1\xa5\xaa\xe3\xad\xa4\xe3)", "B volver   (se actualiza cada segundo)"));
 }
 static int game_groups(GameEntry *grouped);
 
@@ -807,7 +821,7 @@ static void draw_games(void)
     header(ui_str(S_SCREEN_GAMES));
     if (!app.game_count) {
         wrapped_text("No games yet. A game appears here after its first launch.", "  ", 2);
-        footer("B back");
+        footer(T("B back", "B \xad\xa0\xa7\xa0\xa4", "B volver"));
         return;
     }
     GameEntry grouped[GAMES_MAX];
@@ -877,7 +891,7 @@ static void draw_games(void)
         fixed_rowf(false, "Total: %d groups (%u builds); module permission state unknown",
                    grouped_count, app.game_count);
     }
-    footer("Up/Down move   A edit   B back");
+    footer(T("Up/Down move   A edit   B back", "\x82\xa2\xa5\xe0\xe5/\x82\xad\xa8\xa7  A \xa8\xa7\xac\xa5\xad\xa8\xe2\xec  B \xad\xa0\xa7\xa0\xa4", "Arriba/Abajo  A editar  B volver"));
 }
 
 static int game_groups(GameEntry *grouped)
@@ -978,7 +992,7 @@ static void draw_builds(void)
     fixed_rowf(false, "Showing %d-%d of %d builds",
                count ? app.build_top + 1 : 0,
                count < app.build_top + visible ? count : app.build_top + visible, count);
-        footer("Up/Down move   A edit   X delete   B back");
+        footer(T("Up/Down move   A edit   X delete   B back", "\x82\xa2\xa5\xe0\xe5/\x82\xad\xa8\xa7  A \xa8\xa7\xac\xa5\xad\xa8\xe2\xec  X \xe3\xa4\xa0\xab\xa8\xe2\xec  B \xad\xa0\xa7\xa0\xa4", "Arriba/Abajo  A editar  X borrar  B volver"));
 }
 
 static void draw_editor(void)
@@ -999,8 +1013,8 @@ static void draw_editor(void)
     ui_append_colored(warning, sizeof(warning), ui_str(S_SETTINGS_WARN), COL_WARN);
     fixed_row(false, warning);
     printf("\n");
-    static const char *const names[FieldCount] = {
-        "Mode", "Notifications", "CPU", "GPU", "RAM",
+    const char *const names[FieldCount] = {
+        T("Mode", "\x90\xa5\xa6\xa8\xac", "Modo"), T("Notifications", "\x93\xa2\xa5\xa4\xae\xac\xab\xa5\xad\xa8\xef", "Notificaciones"), "CPU", "GPU", "RAM",
     };
     int row = 0;
     for (int f = 0; f < FieldCount; f++) {
@@ -1008,7 +1022,7 @@ static void draw_editor(void)
         if (e->value[f] < 0) {
             char inherited[24];
             field_text(f, profile_field(&app.defaults, f), inherited, sizeof(inherited));
-            snprintf(value, sizeof(value), "default (%s)", inherited);
+            snprintf(value, sizeof(value), T("default (%s)", "\xe3\xac\xae\xab\xe7. (%s)", "defecto (%s)"), inherited);
         } else {
             field_text(f, e->value[f], value, sizeof(value));
         }
@@ -1076,21 +1090,21 @@ static void draw_editor(void)
     fixed_row(false, "");
     char save[128];
     save[0] = '\0';
-    ui_append_colored(save, sizeof(save), "[ Save Changes ]",
+    ui_append_colored(save, sizeof(save), T("[ Save Changes ]", "[ \x91\xae\xe5\xe0\xa0\xad\xa8\xe2\xec ]", "[ Guardar cambios ]"),
                       e->row == row ? COL_HIGHLIGHT : COL_LABEL);
     fixed_row(false, save);
     row++;
     if (!e->is_default && e->exists) {
-        fixed_row(e->row == row, "[ Remove custom settings ]");
+        fixed_row(e->row == row, T("[ Remove custom settings ]", "[ \x91\xa1\xe0\xae\xe1\xa8\xe2\xec \xad\xa0\xe1\xe2\xe0\xae\xa9\xaa\xa8 ]", "[ Quitar ajustes ]"));
         row++;
     }
     fixed_row(false, "  --------------------------------------------------------------------------");
-    static const char *const field_help[FieldCount] = {
-        "Docked report while plugged in",
-        "Show on-screen toast",
-        "System CPU scaling (safe)",
-        "Target GPU clock when held",
-        "Target RAM clock when held",
+    const char *const field_help[FieldCount] = {
+        T("Docked, handheld or handheld+ profile", "\x8f\xe0\xae\xe4\xa8\xab\xec: \xa4\xae\xaa, \xaf\xae\xe0\xe2\xa0\xe2\xa8\xa2 \xa8\xab\xa8 \xaf\xae\xe0\xe2\xa0\xe2\xa8\xa2+", "Perfil: dock, port\xe1til o port\xe1til+"),
+        T("Show on-screen toast", "\x8f\xae\xaa\xa0\xa7\xeb\xa2\xa0\xe2\xec \xe3\xa2\xa5\xa4\xae\xac\xab\xa5\xad\xa8\xa5", "Mostrar aviso en pantalla"),
+        T("Target CPU clock (up or down)", "\x97\xa0\xe1\xe2\xae\xe2\xa0 CPU (\xa2\xa2\xa5\xe0\xe5 \xa8 \xa2\xad\xa8\xa7)", "Frecuencia CPU (subir o bajar)"),
+        T("Target GPU clock (up or down)", "\x97\xa0\xe1\xe2\xae\xe2\xa0 GPU (\xa2\xa2\xa5\xe0\xe5 \xa8 \xa2\xad\xa8\xa7)", "Frecuencia GPU (subir o bajar)"),
+        T("Target RAM clock (up or down)", "\x97\xa0\xe1\xe2\xae\xe2\xa0 RAM (\xa2\xa2\xa5\xe0\xe5 \xa8 \xa2\xad\xa8\xa7)", "Frecuencia RAM (subir o bajar)"),
     };
     char context[256];
     if (e->row < FieldCount)
@@ -1100,8 +1114,8 @@ static void draw_editor(void)
     else
         snprintf(context, sizeof(context), "Selected: Save Changes.");
     fixed_row(false, context);
-    footer(e->dirty ? "Up/Down move   Left/Right change   A select   B back drops unsaved changes"
-                    : "Up/Down move   Left/Right change   A select   B back");
+    footer(e->dirty ? T("Up/Down move   Left/Right change   A select   B back drops unsaved changes", "\x82\xa2\xa5\xe0\xe5/\x82\xad\xa8\xa7  \x82\xab\xa5\xa2\xae/\x82\xaf\xe0\xa0\xa2\xae  A \xa2\xeb\xa1\xae\xe0  B \xa2\xeb\xe5\xae\xa4 (\xa1\xa5\xa7 \xe1\xae\xe5\xe0\xa0\xad\xa5\xad\xa8\xef)", "Arriba/Abajo  Izq/Der  A elegir  B volver (sin guardar)")
+                    : T("Up/Down move   Left/Right change   A select   B back", "\x82\xa2\xa5\xe0\xe5/\x82\xad\xa8\xa7  \x82\xab\xa5\xa2\xae/\x82\xaf\xe0\xa0\xa2\xae  A \xa2\xeb\xa1\xae\xe0  B \xad\xa0\xa7\xa0\xa4", "Arriba/Abajo  Izq/Der  A elegir  B volver"));
 }
 
 #define CANDIDATES_MAX (KAIHEN_INI_MAX_GAMES + GAMES_MAX + INSTALLED_MAX)
@@ -1175,17 +1189,17 @@ static void draw_module(void)
            app.module.backup ? COL_GOOD : COL_BAD);
 
         const int global = kaihen_ini_global_attach(app.kaihen_ini);
-    kv_row("Default spoof mode",
-           !app.kaihen_ini_readable ? "Unknown (kaihen.ini unreadable)" :
-           global ? "All Switch 2 games" : "Whitelist only (per-game)",
+    kv_row(T("Default spoof mode", "\x90\xa5\xa6\xa8\xac \xaf\xae\xa4\xac\xa5\xad\xeb", "Modo de hook"),
+           !app.kaihen_ini_readable ? T("Unknown (kaihen.ini unreadable)", "\x8d\xa5\xa8\xa7\xa2\xa5\xe1\xe2\xad\xae (\xae\xe8\xa8\xa1\xaa\xa0 kaihen.ini)", "Desconocido (error kaihen.ini)") :
+           global ? T("All Switch 2 games", "\x82\xe1\xa5 \xa8\xa3\xe0\xeb Switch 2", "Todos los juegos Switch 2") : T("Whitelist only (per-game)", "\x92\xae\xab\xec\xaa\xae \xa1\xa5\xab\xeb\xa9 \xe1\xaf\xa8\xe1\xae\xaa", "Solo lista permitida"),
            !app.kaihen_ini_readable ? COL_WARN : COL_GOOD);
 
     fixed_row(false, "");
-    section_row("// SETUP ACTIONS");
-    fixed_row(app.module_row == 0, "  Install / update DockPerf hook");
+    section_row(T("// SETUP ACTIONS", "// \x93\x91\x92\x80\x8d\x8e\x82\x8a\x80", "// CONFIGURACI\xd3N"));
+    fixed_row(app.module_row == 0, T("  Install / update DockPerf hook", "  \x93\xe1\xe2\xa0\xad\xae\xa2\xa8\xe2\xec / \xae\xa1\xad\xae\xa2\xa8\xe2\xec \xe5\xe3\xaa DockPerf", "  Instalar / actualizar hook DockPerf"));
 
     fixed_row(false, "");
-    section_row("// GAMES USING DOCKED MODE SPOOF");
+    section_row(T("// GAMES USING DOCKED MODE SPOOF", "// \x88\x83\x90\x9b \x91 \x8c\x8e\x84\x93\x8b\x85\x8c DOCKPERF", "// JUEGOS CON HOOK DOCKPERF"));
 
     static uint64_t ids[CANDIDATES_MAX];
     const unsigned count = whitelist_candidates(ids, CANDIDATES_MAX);
@@ -1221,7 +1235,7 @@ static void draw_module(void)
                app.module_top + 1,
                (unsigned)app.module_top + visible < count ? (unsigned)app.module_top + visible : count,
                count);
-    footer("Up/Down move   A toggle on/off   B back");
+    footer(T("Up/Down move   A toggle on/off   B back", "\x82\xa2\xa5\xe0\xe5/\x82\xad\xa8\xa7  A \xa2\xaa\xab/\xa2\xeb\xaa\xab  B \xad\xa0\xa7\xa0\xa4", "Arriba/Abajo  A alternar  B volver"));
 }
 
 static int log_line_rows(const char *line)
@@ -1816,6 +1830,9 @@ static void input(u64 down)
 int main(void)
 {
     ui_console = consoleInit(NULL);
+#if DOCKPERF_LANG != 0
+    if (ui_console) consoleSetFont(ui_console, &dockperf_custom_font);
+#endif
     if (ui_console && ui_console->windowWidth >= 40 && ui_console->windowHeight >= 20) {
         screen_columns = ui_console->windowWidth;
         screen_rows = ui_console->windowHeight;

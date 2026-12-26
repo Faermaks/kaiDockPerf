@@ -9,6 +9,7 @@ PREFIX := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-
 TARGET := dockperf
 OUT := build
 VERSION ?= 1.0.3
+LANG_ID ?= 0
 
 ARCH := $(SWITCH2_CPU) -mtp=soft -fPIE
 INC := -I../common -I../ui/source -I../backend/source -I$(KAIHEN_INCLUDE) -I$(LIBOUNCE)/include \
@@ -16,7 +17,7 @@ INC := -I../common -I../ui/source -I../backend/source -I$(KAIHEN_INCLUDE) -I$(LI
        -isystem stub_inc
 
 COMMON_FLAGS := -ffunction-sections -fdata-sections $(ARCH) -O2 -Wall -ffunction-sections -fdata-sections -MMD -MP \
-                -D__SWITCH__ -D__SWITCH2__ -DULTRAHAND_OUNCE_BACKEND -DULTRAHAND_NO_CURL \
+                -D__SWITCH__ -D__SWITCH2__ -DDOCKPERF_LANG=$(LANG_ID) -DULTRAHAND_OUNCE_BACKEND -DULTRAHAND_NO_CURL \
                 -DAPP_VERSION=\"$(VERSION)\" $(INC)
 
 CFLAGS := -std=gnu11 $(COMMON_FLAGS)

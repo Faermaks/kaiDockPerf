@@ -10,10 +10,11 @@ PREFIX := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-
 TARGET := dockperf-ui
 OUT := build
 VERSION ?= 1
+LANG_ID ?= 0
 MODULE := ../hook/build/subsdk
 ARCH := $(SWITCH2_CPU) -mtp=soft -fPIE
 CFLAGS := $(ARCH) -std=gnu11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -MMD -MP \
-    -D__SWITCH__ -D__SWITCH2__ -I../common -I$(KAIHEN_INCLUDE) -I$(LIBOUNCE)/include
+    -D__SWITCH__ -D__SWITCH2__ -DDOCKPERF_LANG=$(LANG_ID) -I../common -I$(KAIHEN_INCLUDE) -I$(LIBOUNCE)/include
 LDFLAGS := $(ARCH) -specs=$(LIBOUNCE)/switch.specs -Wl,--gc-sections
 LIBS := -L$(LIBOUNCE)/lib -lnx
 
