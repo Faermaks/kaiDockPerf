@@ -1,13 +1,11 @@
-# kaiDockPerf (Custom Fork v1.0.3.3 / v1.0.3.4-beta — EN / RU / ES)
+# kaiDockPerf (Custom Fork v1.0.3.6 / v1.0.3.7-beta — EN / RU / ES)
 
 **Неофициальный форк** плагина [bokalmaga/kaiDockPerf](https://github.com/bokalmaga/kaiDockPerf) для **Nintendo Switch 2 (`kaiHEN`)**.
 
 > **Версии форка:**
 > - **`v1.0.3.1`** — первая правка (добавлен 4-й слот частоты в `dockperf-ui.nro`).
-> - **`v1.0.3.3` (Stable)** — 3 языка (`EN/RU/ES`), умная защита питания, режимы `портатив+ [EXP]` и `док+ [EXP]`, 4 базовых / 10 экспериментальных шагов частот, пересобранный `dockperf.nsp`.
-> - **`v1.0.3.4-beta` (Pre-release)** — всё из `v1.0.3.3` **+** в режиме **«Нестанд. частоты»** открываются **все аппаратные шаги частот** (`CPU 115.2–1702.4 МГц` с шагом `12.8`, `GPU 306–1389.75 МГц` с шагом `12.75`, `RAM 204–3750 МГц`) + быстрый шаг `L / R` (±10) в редакторе.
-> - **`v1.0.3.5-beta` (Pre-release)** — управление вентилятором (**6 режимов** + своя 5-точечная кривая `40/50/60/70/75 °C` с неотключаемой защитой от перегрева) и **живая телеметрия** (`SoC`, `PCB`, `Skin`, `Кулер %`, `Бат. %`) в `dockperf-ui*.nro` и `dockperf*.ovl`.
-> - **`v1.0.3.6-beta` (Pre-release)** — всё из `v1.0.3.5-beta` **+** прозрачный плавающий **`Мини-HUD (поверх игры)`** внутри `dockperf*.ovl` для работы через **Ultrahand Overlay**.
+> - **`v1.0.3.6` (Latest Stable)** — основной релиз: **3 языка (`EN/RU/ES`)**, умная защита питания, режимы `портатив+ [EXP]` / `док+ [EXP]`, 4 базовых / 10 экспериментальных шагов частот, **управление вентилятором** (6 режимов + 5-точечная кривая `40/50/60/70/75 °C` с защитой от перегрева), **живая телеметрия** и **прозрачный `Мини-HUD (поверх игры)`** в **Ultrahand Overlay**.
+> - **`v1.0.3.7-beta` (Pre-release)** — всё из `v1.0.3.6` **+** в режиме **«Нестанд. частоты»** открываются **все аппаратные шаги частот** (`CPU 115.2–1702.4 МГц` с шагом `12.8`, `GPU 306–1389.75 МГц` с шагом `12.75`, `RAM 204–3750 МГц`) + быстрый шаг `L / R` (±10) в редакторе.
 
 > [!CAUTION]
 > **Используйте на свой страх и риск.** Неофициальное ПО для `kaiHEN`. Возможны вылеты, зависания, нагрев или потеря несохранённого прогресса. **Всегда делайте бэкап сохранений и `sd:/kaihen/`.** Не используйте онлайн.
@@ -201,6 +199,20 @@ sd:/
 
 ---
 
+## Важный нюанс с `nx2-flow`: жёсткая привязка донора (`hbmenu`)
+
+> [!WARNING]
+> **Донор привязывается к ПЕРВОЙ игре, через которую вы открыли `hbmenu` после старта `kaiHEN`!**
+>
+> При запуске игр через `nx2-flow` (`start=loader`) он всегда работает внутри текущего процесса `hbmenu`. На практике на Switch 2 (`23.0.1`) после возврата в HOME **первая открытая игра-хост остаётся в фоне** (`focus=exit` в `dockperf.log`), и переключить донор на другую игру **в рамках одной сессии `kaiHEN` не получается** — все последующие запуски (например, Spyro) продолжают цепляться к первому донору.
+>
+> **Как делать правильно:**
+> 1. **Сразу после запуска `kaiHEN`** первым делом открывайте `hbmenu` (`R + A`) **именно поверх той игры, для которой включён `attach = 1` в `kaihen.ini`** (например, Cyberpunk 2077 `0400DDB020648000`).
+> 2. Если случайно открыли `hbmenu` поверх другой игры (без `attach = 1`) — **полностью перезагрузите консоль и `kaiHEN`**, чтобы сбросить привязку донора.
+> 3. Для игр в режиме `LayeredFS` дополнительно проверьте `sd:/nx2-flow/<title id>/game.cfg` — там может быть вручную закреплён параметр `donor=<16 hex>`.
+
+---
+
 ## Credits & License
 - Original plugin: [bokalmaga/kaiDockPerf](https://github.com/bokalmaga/kaiDockPerf)
 - Runtime: `kaiHEN` / `SeanHeuc/kaihen`
@@ -216,9 +228,9 @@ sd:/
 
 - **5 modes:** `system` (off), `docked` (dock spoof + smart power guard ON), `handheld` (handheld + smart power guard ON), `handheld+ [EXP]` (system handheld, guard OFF), `docked+ [EXP]` (dock spoof, guard OFF).
 - **Why smart guard exists:** on Switch 2 (`23.0.1`), requesting docked clocks / `APM_MODE_BOOST` on battery (`charger=0`) or a weak USB charger (`enough=0`) makes the OS **halve real CPU speed (`÷2`)** while `clkrst` still reports the unhalved target. `docked` and `handheld` prevent this; `[EXP]` modes disable the guard with a yellow warning.
-- **Experimental clocks toggle (`dockperf-exp.cfg`):** OFF = 4 safe baseline steps; ON = 10 steps (`v1.0.3.3`) or **all hardware steps** (`v1.0.3.4-beta`: 126 CPU `115.2–1702.4 MHz` / 87 GPU `306–1389.75 MHz` / 22 RAM `204–3750 MHz`, with `L/R` ±10 fast-step in UI).
+- **Experimental clocks toggle (`dockperf-exp.cfg`):** OFF = 4 safe baseline steps; ON = 10 steps (`v1.0.3.6` stable) or **all hardware steps** (`v1.0.3.7-beta`: 126 CPU `115.2–1702.4 MHz` / 87 GPU `306–1389.75 MHz` / 22 RAM `204–3750 MHz`, with `L/R` ±10 fast-step in UI).
 - **Switch 1 games tip:** lowering CPU while raising GPU/RAM works nicely for battery/thermals/FPS, though **loading times will be longer** (no automatic load-time CPU boost yet).
 - **Quick install:** download the single archive for your language (`-RU.zip`, `-EN.zip`, or `-ES.zip`), **extract straight to the root of your SD card** (replacing any old `dockperf.nsp` in `sd:/kaihen/plugins/dockperf/`), reboot Switch 2, and start `kaiHEN`.
 - **Fan curve & modes (`v1.0.3.5-beta+`, hardware verified):** 6 modes (`auto`, `quiet`, `balanced`, `loud`, `fixed`, `custom` 5-point curve at `40/50/60/70/75 °C`) saved in `sd:/kaihen/config/dockperf-fan.cfg`. Mandatory fail-safe: min `20%`, `>=75°C SoC / >=52°C Skin -> >=85%`, `>=80°C / >=55°C -> 100%`. Default is `auto` (stock curve untouched).
 - **Live telemetry & Ultrahand Mini-HUD (`v1.0.3.6-beta+`):** read-only `SoC`, `PCB`, `Skin`, `Fan %`, and `Battery %` in both `dockperf-ui*.nro` and `dockperf*.ovl`. Requires `bokalmaga/nx-ovlloader v2.0.4-nx2` + `bokalmaga/Ultrahand-Overlay v2.6.6-nx2`. Open Ultrahand with `ZL + ZR + Down` (or `L + Down + R-stick`), pick **`DockPerf → Mini-HUD (in-game)`**; hold `L + R + Down` to return to menu. Upgrading `v1.0.3.5-beta -> v1.0.3.6-beta` only replaces `dockperf*.ovl` (no `kaiHEN` reboot needed; run `Ultrahand-Reload`).
-- **With `nx2-flow`:** set `handheldboost=off` and `CPU boost: Game's own`. Keep `Console mode`, `FSR`, `FPS limit`, and `VRR` as desired.
+- **With `nx2-flow`:** set `handheldboost=off` and `CPU boost: Game's own`. Keep `Console mode`, `FSR`, `FPS limit`, and `VRR` as desired. **Donor note:** after booting `kaiHEN`, open `hbmenu` (`R + A`) **first** over your whitelisted donor title (`attach = 1`, e.g. `0400DDB020648000`); the first host stays bound in background (`focus=exit`) and switching donors mid-session requires rebooting `kaiHEN`.
