@@ -141,6 +141,126 @@ bool sameKey(const DockPerfKey& a, const DockPerfKey& b) {
 
 } // namespace
 
+class DockPerfHudGui : public tsl::Gui {
+private:
+    DockPerfClient* client = nullptr;
+    FanConfig* fanCfg = nullptr;
+    DockPerfStatus status{};
+    bool hasStatus = false;
+    LiveTelemetry telem{};
+    u64 lastTick = 0;
+    u16 origLayerX = 0;
+    u16 origLayerY = 0;
+
+    char lineTitle[96] = "DockPerf";
+    char lineClocks[96] = "CPU ---  GPU ---  MEM --- MHz";
+    char lineTemps[96] = "SoC --  PCB --  Skin -- C";
+    char lineFanBat[96] = "Fan --%  Bat --%  --";
+    bool tempHot = false;
+    bool tempWarn = false;
+
+    void refreshHud() {
+        if (client) hasStatus = client_status(client, &status);
+        telemetry_read(&telem);
+
+        const uint8_t mode = hasStatus ? status.mode : DockPerfMode_System;
+        const uint8_t fmode = fanCfg ? fanCfg->mode : FanMode_Auto;
+        std::snprintf(lineTitle, sizeof(lineTitle), "DockPerf | %s | %s: %s",
+                      modeName(mode),
+                      TR("Fan", "Кулер", "Vent."),
+                      fanModeName(fmode));
+
+        if (hasStatus && (status.cpu_hz || status.gpu_hz || status.mem_hz)) {
+            std::snprintf(lineClocks, sizeof(lineClocks), "CPU %.0f  GPU %.0f  MEM %.0f MHz",
+                          status.cpu_hz / 1000000.0,
+                          status.gpu_hz / 1000000.0,
+                          status.mem_hz / 1000000.0);
+        } else {
+            std::snprintf(lineClocks, sizeof(lineClocks), "CPU ---  GPU ---  MEM --- MHz");
+        }
+
+        const float socC = telem.has_soc ? telem.soc_c :
+            (hasStatus && status.soc_mc != INT32_MIN ? status.soc_mc / 1000.0f : -1.0f);
+        tempHot = (socC >= 75.0f) || (telem.has_skin && telem.skin_c >= 52.0f);
+        tempWarn = !tempHot && ((socC >= 70.0f) || (telem.has_skin && telem.skin_c >= 48.0f));
+        std::snprintf(lineTemps, sizeof(lineTemps), "SoC %.1f  PCB %.1f  Skin %.1f C",
+                      socC >= 0.0f ? socC : 0.0f,
+                      telem.has_pcb ? telem.pcb_c : 0.0f,
+                      telem.has_skin ? telem.skin_c : 0.0f);
+
+        const char* pwrStr = hasStatus
+            ? ((status.flags & DockPerfStatus_Plugged)
+                ? TR("Chg", "Зар.", "Crg")
+                : TR("Bat", "Бат.", "Bat"))
+            : "--";
+        std::snprintf(lineFanBat, sizeof(lineFanBat), "%s %.0f%%   %s %u%%   %s",
+                      TR("Fan", "Кулер", "Vent."), telem.has_fan ? telem.fan_pct : 0.0f,
+                      TR("Bat", "Бат.", "Bat."), static_cast<unsigned>(telem.has_battery ? telem.battery_pct : 0),
+                      pwrStr);
+    }
+
+public:
+    DockPerfHudGui(DockPerfClient* c, FanConfig* f) : client(c), fanCfg(f) {
+        origLayerX = tsl::cfg::LayerPosX;
+        origLayerY = tsl::cfg::LayerPosY;
+        ::FullMode = false;
+        ::deactivateOriginalFooter = true;
+        tsl::hlp::requestForeground(false);
+        tsl::gfx::Renderer::get().setLayerPos(0, 0);
+        refreshHud();
+    }
+
+    ~DockPerfHudGui() override {
+        tsl::gfx::Renderer::get().setLayerPos(origLayerX, origLayerY);
+        ::deactivateOriginalFooter = false;
+        ::FullMode = true;
+        tsl::hlp::requestForeground(true);
+    }
+
+    tsl::elm::Element* createUI() override {
+        return new tsl::elm::CustomDrawer([this](tsl::gfx::Renderer* renderer, s32 x, s32 y, s32 w, s32 h) {
+            (void)x; (void)y; (void)w; (void)h;
+            renderer->fillScreen(tsl::Color(0, 0, 0, 0));
+            const s32 bx = 8, by = 8, bw = 314, bh = 112;
+            renderer->drawRect(bx, by, bw, bh, tsl::Color(0x0, 0x0, 0x0, 0xA));
+            renderer->drawRect(bx, by, 3, bh, tempHot ? tsl::Color(0xF, 0x3, 0x3, 0xF) : tsl::Color(0x2, 0xD, 0xF, 0xF));
+
+            const tsl::Color cTitle(0xF, 0xF, 0xF, 0xF);
+            const tsl::Color cClock(0x4, 0xE, 0xF, 0xF);
+            const tsl::Color cTemp = tempHot ? tsl::Color(0xF, 0x4, 0x4, 0xF)
+                                   : tempWarn ? tsl::Color(0xF, 0xC, 0x2, 0xF)
+                                              : tsl::Color(0xE, 0xE, 0xE, 0xF);
+            const tsl::Color cDim(0x9, 0x9, 0x9, 0xD);
+
+            renderer->drawString(lineTitle,  false, bx + 12, by + 20, 14, cTitle);
+            renderer->drawString(lineClocks, false, bx + 12, by + 40, 15, cClock);
+            renderer->drawString(lineTemps,  false, bx + 12, by + 60, 14, cTemp);
+            renderer->drawString(lineFanBat, false, bx + 12, by + 80, 14, cTitle);
+            renderer->drawString(TR("L+R+Down: back to menu", "L+R+Вниз: назад в меню", "L+R+Abajo: volver"),
+                                 false, bx + 12, by + 100, 12, cDim);
+        });
+    }
+
+    void update() override {
+        const u64 now = armTicksToNs(armGetSystemTick());
+        if (now - lastTick >= 500000000ULL) {
+            lastTick = now;
+            refreshHud();
+        }
+    }
+
+    bool handleInput(u64 keysDown, u64 keysHeld, const HidTouchState& touchPos,
+                     HidAnalogStickState joyStickPosLeft, HidAnalogStickState joyStickPosRight) override {
+        (void)touchPos; (void)joyStickPosLeft; (void)joyStickPosRight;
+        constexpr u64 kExitCombo = HidNpadButton_L | HidNpadButton_R | HidNpadButton_AnyDown;
+        if ((keysHeld & kExitCombo) == kExitCombo && keysDown != 0) {
+            tsl::goBack();
+            return true;
+        }
+        return false;
+    }
+};
+
 class DockPerfGui : public tsl::Gui {
 private:
     Client client{};
@@ -178,6 +298,7 @@ private:
     tsl::elm::ListItem* fanModeItem = nullptr;
     tsl::elm::ListItem* fanSpeedItem = nullptr;
     tsl::elm::ListItem* applyItem = nullptr;
+    tsl::elm::ListItem* hudItem = nullptr;
 
     // Reads the profile the backend has for the current key (the game's, or the default).
     void loadProfile() {
@@ -581,6 +702,15 @@ public:
         });
         list->addItem(applyItem);
 
+        hudItem = new tsl::elm::ListItem(TR("Mini-HUD (in-game)", "Мини-HUD (поверх игры)", "Mini-HUD (en juego)"), "L+R+v");
+        hudItem->setClickListener([this](u64 keys) {
+            if (keys & HidNpadButton_A) {
+                tsl::changeTo<DockPerfHudGui>(&client, &fanCfg);
+                return true;
+            }
+            return false;
+        });
+        list->addItem(hudItem);
 
         syncLabels();
         frame->setContent(list);
