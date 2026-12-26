@@ -839,10 +839,11 @@ static void draw_games(void)
         if (entry->extra_builds) {
             if (entry->extra_builds == 1)
                 snprintf(label, sizeof(label), "%s %s", entry->title, ui_str(S_GAMES_BUILD_ONE));
-            else
+            else {
                 snprintf(label, sizeof(label), "%s ", entry->title);
                 const size_t tlen = strlen(label);
                 snprintf(label + tlen, sizeof(label) - tlen, ui_str(S_GAMES_BUILD_MANY), entry->extra_builds);
+            }
         } else
             snprintf(label, sizeof(label), "%s", entry->title);
         char title_row[256];
