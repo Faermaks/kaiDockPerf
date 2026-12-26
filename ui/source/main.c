@@ -285,7 +285,7 @@ static void fixed_row(bool selected, const char *text)
         return;
     if (selected) {
         used = (unsigned)snprintf(row, sizeof(row), " ");
-        memcpy(row + used, "\x1b[7m", 4);
+        memcpy(row + used, "\033[7m", 4);
         used += 4;
     } else {
         row[0] = ' ';
@@ -302,8 +302,8 @@ static void fixed_row(bool selected, const char *text)
         memcpy(row + used, part, part_length);
         used += (unsigned)part_length;
         if (content_limit >= 3) {
-            memcpy(row + used, "\x1b[0m", sizeof("\x1b[0m") - 1);
-            used += sizeof("\x1b[0m") - 1;
+            memcpy(row + used, "\033[0m", sizeof("\033[0m") - 1);
+            used += sizeof("\033[0m") - 1;
             memcpy(row + used, "...", 3);
             used += 3;
         }
@@ -321,7 +321,7 @@ static void fixed_row(bool selected, const char *text)
         copy_visible_range(row + used, sizeof(row) - used, text, 0, full_length);
         used += (unsigned)strlen(row + used);
     }
-    memcpy(row + used, "\x1b[0m", sizeof("\x1b[0m"));
+    memcpy(row + used, "\033[0m", sizeof("\033[0m"));
     const int before = ui_console ? ui_console->cursorY : -1;
     printf("%s\n", row);
     if (ui_console)
@@ -426,9 +426,9 @@ static bool write_text(const char *path, const char *text)
 
 static const char *mode_name(int64_t mode)
 {
-    return mode == DockPerfMode_Docked ? T("docked", "\xa4\xae\xaa", "dock") :
-           mode == DockPerfMode_Handheld ? T("handheld", "\xaf\xae\xe0\xe2\xa0\xe2\xa8\xa2", "port\xe1til") :
-           mode == DockPerfMode_HandheldPlus ? T("handheld+", "\xaf\xae\xe0\xe2\xa0\xe2\xa8\xa2+", "port\xe1til+") : T("system", "\xe1\xa8\xe1\xe2\xa5\xac\xa0", "sistema");
+    return mode == DockPerfMode_Docked ? T("docked", "\244\256\252", "dock") :
+           mode == DockPerfMode_Handheld ? T("handheld", "\257\256\340\342\240\342\250\242", "port\341til") :
+           mode == DockPerfMode_HandheldPlus ? T("handheld+", "\257\256\340\342\240\342\250\242+", "port\341til+") : T("system", "\341\250\341\342\245\254\240", "sistema");
 }
 
 static void field_text(int field, int64_t value, char *out, unsigned size)
@@ -561,12 +561,12 @@ static void header(const char *title)
 {
     (void)title;
     consoleClear();
-    const char *connection = app.client.state == ClientOnline ? T("Connected", "\x8f\xae\xa4\xaa\xab\xee\xe7\xa5\xad\xae", "Conectado") : T("Not connected", "\x8d\xa5\xe2 \xe1\xa2\xef\xa7\xa8", "Sin conexi\xf3n");
+    const char *connection = app.client.state == ClientOnline ? T("Connected", "\217\256\244\252\253\356\347\245\255\256", "Conectado") : T("Not connected", "\215\245\342 \341\242\357\247\250", "Sin conexi\363n");
     const bool paused = app.screen == ScreenMenu || app.screen == ScreenEditor ||
                         app.screen == ScreenGames || app.screen == ScreenBuilds ||
                         app.screen == ScreenModule || app.screen == ScreenLog;
-    const char *boost = app.client.state != ClientOnline ? T("Boost OFF", "\x81\xe3\xe1\xe2 \x82\x9b\x8a\x8b", "Boost APAG.") :
-                        paused ? T("Boost Paused", "\x81\xe3\xe1\xe2 \x8f\xa0\xe3\xa7\xa0", "Boost Pausa") : app.global.enabled ? T("Boost ON", "\x81\xe3\xe1\xe2 \x82\x8a\x8b", "Boost ACT.") : T("Boost OFF", "\x81\xe3\xe1\xe2 \x82\x9b\x8a\x8b", "Boost APAG.");
+    const char *boost = app.client.state != ClientOnline ? T("Boost OFF", "\201\343\341\342 \202\233\212\213", "Boost APAG.") :
+                        paused ? T("Boost Paused", "\201\343\341\342 \217\240\343\247\240", "Boost Pausa") : app.global.enabled ? T("Boost ON", "\201\343\341\342 \202\212\213", "Boost ACT.") : T("Boost OFF", "\201\343\341\342 \202\233\212\213", "Boost APAG.");
     UiColor boost_role = app.client.state != ClientOnline ? COL_BAD :
                          paused ? COL_WARN : app.global.enabled ? COL_GOOD : COL_BAD;
     char title_row[256];
@@ -609,13 +609,13 @@ static void footer(const char *keys)
 static void draw_menu(void)
 {
     header(ui_str(S_SCREEN_HOME));
-    const char *const items[] = { T("Status", "\x91\xe2\xa0\xe2\xe3\xe1", "Estado"), T("Games", "\x88\xa3\xe0\xeb", "Juegos"), T("Default settings", "\x8d\xa0\xe1\xe2\xe0\xae\xa9\xaa\xa8 \xaf\xae \xe3\xac\xae\xab\xe7\xa0\xad\xa8\xee", "Ajustes por defecto"),
-                                    T("Game support", "\x8f\xae\xa4\xa4\xa5\xe0\xa6\xaa\xa0 \xa8\xa3\xe0", "Soporte de juegos"), T("Activity log", "\x86\xe3\xe0\xad\xa0\xab \xe1\xae\xa1\xeb\xe2\xa8\xa9", "Registro") };
+    const char *const items[] = { T("Status", "\221\342\240\342\343\341", "Estado"), T("Games", "\210\243\340\353", "Juegos"), T("Default settings", "\215\240\341\342\340\256\251\252\250 \257\256 \343\254\256\253\347\240\255\250\356", "Ajustes por defecto"),
+                                    T("Game support", "\217\256\244\244\245\340\246\252\240 \250\243\340", "Soporte de juegos"), T("Activity log", "\206\343\340\255\240\253 \341\256\241\353\342\250\251", "Registro") };
     for (int i = 0; i < 5; i++) {
         fixed_row(app.menu_row == i, items[i]);
     }
     printf("\n");
-    wrapped_text(T("Changes apply when a game starts. Close the game before opening this app.", "\x88\xa7\xac\xa5\xad\xa5\xad\xa8\xef \xaf\xe0\xa8\xac\xa5\xad\xef\xee\xe2\xe1\xef \xaf\xe0\xa8 \xe1\xe2\xa0\xe0\xe2\xa5 \xa8\xa3\xe0\xeb. \x87\xa0\xaa\xe0\xae\xa9\xe2\xa5 \xa8\xa3\xe0\xe3 \xaf\xa5\xe0\xa5\xa4 \xad\xa0\xe1\xe2\xe0\xae\xa9\xaa\xae\xa9.", "Los cambios se aplican al iniciar el juego. Cierra el juego antes de abrir esto."), "  ", 2);
+    wrapped_text(T("Changes apply when a game starts. Close the game before opening this app.", "\210\247\254\245\255\245\255\250\357 \257\340\250\254\245\255\357\356\342\341\357 \257\340\250 \341\342\240\340\342\245 \250\243\340\353. \207\240\252\340\256\251\342\245 \250\243\340\343 \257\245\340\245\244 \255\240\341\342\340\256\251\252\256\251.", "Los cambios se aplican al iniciar el juego. Cierra el juego antes de abrir esto."), "  ", 2);
     if (app.client.state == ClientOffline)
         wrapped_text("The settings service did not answer. Changes save directly to the settings file.",
                      "  ", 2);
@@ -665,7 +665,7 @@ static void draw_status(void)
         wrapped_text("Live status is unavailable while the settings service is offline.", "  ", 2);
         if (app.client.state == ClientMismatch)
             wrapped_text("The app and service are incompatible. Update both together.", "  ", 2);
-        footer(T("B back", "B \xad\xa0\xa7\xa0\xa4", "B volver"));
+        footer(T("B back", "B \255\240\247\240\244", "B volver"));
         return;
     }
     DockPerfStatus s;
@@ -674,7 +674,7 @@ static void draw_status(void)
     client_log_info(&app.client, &log);
     if (!ok) {
         fixed_row(false, "Could not read the current status. Return and try again.");
-        footer(T("B back", "B \xad\xa0\xa7\xa0\xa4", "B volver"));
+        footer(T("B back", "B \255\240\247\240\244", "B volver"));
         return;
     }
     char game_label[GAME_NAME_SIZE] = "No game";
@@ -811,7 +811,7 @@ static void draw_status(void)
     fixed_row(false, "");
     fixed_rowf(false, "  %s; %u lines lost",
                log.enabled ? ui_str(S_LOG_ON) : ui_str(S_LOG_OFF), (unsigned)log.lost);
-    footer(T("B back   (status refreshes every second)", "B \xad\xa0\xa7\xa0\xa4   (\xae\xa1\xad\xae\xa2\xab\xef\xa5\xe2\xe1\xef \xaa\xa0\xa6\xa4\xe3\xee \xe1\xa5\xaa\xe3\xad\xa4\xe3)", "B volver   (se actualiza cada segundo)"));
+    footer(T("B back   (status refreshes every second)", "B \255\240\247\240\244   (\256\241\255\256\242\253\357\245\342\341\357 \252\240\246\244\343\356 \341\245\252\343\255\244\343)", "B volver   (se actualiza cada segundo)"));
 }
 static int game_groups(GameEntry *grouped);
 
@@ -821,7 +821,7 @@ static void draw_games(void)
     header(ui_str(S_SCREEN_GAMES));
     if (!app.game_count) {
         wrapped_text("No games yet. A game appears here after its first launch.", "  ", 2);
-        footer(T("B back", "B \xad\xa0\xa7\xa0\xa4", "B volver"));
+        footer(T("B back", "B \255\240\247\240\244", "B volver"));
         return;
     }
     GameEntry grouped[GAMES_MAX];
@@ -891,7 +891,7 @@ static void draw_games(void)
         fixed_rowf(false, "Total: %d groups (%u builds); module permission state unknown",
                    grouped_count, app.game_count);
     }
-    footer(T("Up/Down move   A edit   B back", "\x82\xa2\xa5\xe0\xe5/\x82\xad\xa8\xa7  A \xa8\xa7\xac\xa5\xad\xa8\xe2\xec  B \xad\xa0\xa7\xa0\xa4", "Arriba/Abajo  A editar  B volver"));
+    footer(T("Up/Down move   A edit   B back", "\202\242\245\340\345/\202\255\250\247  A \250\247\254\245\255\250\342\354  B \255\240\247\240\244", "Arriba/Abajo  A editar  B volver"));
 }
 
 static int game_groups(GameEntry *grouped)
@@ -992,7 +992,7 @@ static void draw_builds(void)
     fixed_rowf(false, "Showing %d-%d of %d builds",
                count ? app.build_top + 1 : 0,
                count < app.build_top + visible ? count : app.build_top + visible, count);
-        footer(T("Up/Down move   A edit   X delete   B back", "\x82\xa2\xa5\xe0\xe5/\x82\xad\xa8\xa7  A \xa8\xa7\xac\xa5\xad\xa8\xe2\xec  X \xe3\xa4\xa0\xab\xa8\xe2\xec  B \xad\xa0\xa7\xa0\xa4", "Arriba/Abajo  A editar  X borrar  B volver"));
+        footer(T("Up/Down move   A edit   X delete   B back", "\202\242\245\340\345/\202\255\250\247  A \250\247\254\245\255\250\342\354  X \343\244\240\253\250\342\354  B \255\240\247\240\244", "Arriba/Abajo  A editar  X borrar  B volver"));
 }
 
 static void draw_editor(void)
@@ -1014,7 +1014,7 @@ static void draw_editor(void)
     fixed_row(false, warning);
     printf("\n");
     const char *const names[FieldCount] = {
-        T("Mode", "\x90\xa5\xa6\xa8\xac", "Modo"), T("Notifications", "\x93\xa2\xa5\xa4\xae\xac\xab\xa5\xad\xa8\xef", "Notificaciones"), "CPU", "GPU", "RAM",
+        T("Mode", "\220\245\246\250\254", "Modo"), T("Notifications", "\223\242\245\244\256\254\253\245\255\250\357", "Notificaciones"), "CPU", "GPU", "RAM",
     };
     int row = 0;
     for (int f = 0; f < FieldCount; f++) {
@@ -1022,7 +1022,7 @@ static void draw_editor(void)
         if (e->value[f] < 0) {
             char inherited[24];
             field_text(f, profile_field(&app.defaults, f), inherited, sizeof(inherited));
-            snprintf(value, sizeof(value), T("default (%s)", "\xe3\xac\xae\xab\xe7. (%s)", "defecto (%s)"), inherited);
+            snprintf(value, sizeof(value), T("default (%s)", "\343\254\256\253\347. (%s)", "defecto (%s)"), inherited);
         } else {
             field_text(f, e->value[f], value, sizeof(value));
         }
@@ -1090,21 +1090,21 @@ static void draw_editor(void)
     fixed_row(false, "");
     char save[128];
     save[0] = '\0';
-    ui_append_colored(save, sizeof(save), T("[ Save Changes ]", "[ \x91\xae\xe5\xe0\xa0\xad\xa8\xe2\xec ]", "[ Guardar cambios ]"),
+    ui_append_colored(save, sizeof(save), T("[ Save Changes ]", "[ \221\256\345\340\240\255\250\342\354 ]", "[ Guardar cambios ]"),
                       e->row == row ? COL_HIGHLIGHT : COL_LABEL);
     fixed_row(false, save);
     row++;
     if (!e->is_default && e->exists) {
-        fixed_row(e->row == row, T("[ Remove custom settings ]", "[ \x91\xa1\xe0\xae\xe1\xa8\xe2\xec \xad\xa0\xe1\xe2\xe0\xae\xa9\xaa\xa8 ]", "[ Quitar ajustes ]"));
+        fixed_row(e->row == row, T("[ Remove custom settings ]", "[ \221\241\340\256\341\250\342\354 \255\240\341\342\340\256\251\252\250 ]", "[ Quitar ajustes ]"));
         row++;
     }
     fixed_row(false, "  --------------------------------------------------------------------------");
     const char *const field_help[FieldCount] = {
-        T("Docked, handheld or handheld+ profile", "\x8f\xe0\xae\xe4\xa8\xab\xec: \xa4\xae\xaa, \xaf\xae\xe0\xe2\xa0\xe2\xa8\xa2 \xa8\xab\xa8 \xaf\xae\xe0\xe2\xa0\xe2\xa8\xa2+", "Perfil: dock, port\xe1til o port\xe1til+"),
-        T("Show on-screen toast", "\x8f\xae\xaa\xa0\xa7\xeb\xa2\xa0\xe2\xec \xe3\xa2\xa5\xa4\xae\xac\xab\xa5\xad\xa8\xa5", "Mostrar aviso en pantalla"),
-        T("Target CPU clock (up or down)", "\x97\xa0\xe1\xe2\xae\xe2\xa0 CPU (\xa2\xa2\xa5\xe0\xe5 \xa8 \xa2\xad\xa8\xa7)", "Frecuencia CPU (subir o bajar)"),
-        T("Target GPU clock (up or down)", "\x97\xa0\xe1\xe2\xae\xe2\xa0 GPU (\xa2\xa2\xa5\xe0\xe5 \xa8 \xa2\xad\xa8\xa7)", "Frecuencia GPU (subir o bajar)"),
-        T("Target RAM clock (up or down)", "\x97\xa0\xe1\xe2\xae\xe2\xa0 RAM (\xa2\xa2\xa5\xe0\xe5 \xa8 \xa2\xad\xa8\xa7)", "Frecuencia RAM (subir o bajar)"),
+        T("Docked, handheld or handheld+ profile", "\217\340\256\344\250\253\354: \244\256\252, \257\256\340\342\240\342\250\242 \250\253\250 \257\256\340\342\240\342\250\242+", "Perfil: dock, port\341til o port\341til+"),
+        T("Show on-screen toast", "\217\256\252\240\247\353\242\240\342\354 \343\242\245\244\256\254\253\245\255\250\245", "Mostrar aviso en pantalla"),
+        T("Target CPU clock (up or down)", "\227\240\341\342\256\342\240 CPU (\242\242\245\340\345 \250 \242\255\250\247)", "Frecuencia CPU (subir o bajar)"),
+        T("Target GPU clock (up or down)", "\227\240\341\342\256\342\240 GPU (\242\242\245\340\345 \250 \242\255\250\247)", "Frecuencia GPU (subir o bajar)"),
+        T("Target RAM clock (up or down)", "\227\240\341\342\256\342\240 RAM (\242\242\245\340\345 \250 \242\255\250\247)", "Frecuencia RAM (subir o bajar)"),
     };
     char context[256];
     if (e->row < FieldCount)
@@ -1114,8 +1114,8 @@ static void draw_editor(void)
     else
         snprintf(context, sizeof(context), "Selected: Save Changes.");
     fixed_row(false, context);
-    footer(e->dirty ? T("Up/Down move   Left/Right change   A select   B back drops unsaved changes", "\x82\xa2\xa5\xe0\xe5/\x82\xad\xa8\xa7  \x82\xab\xa5\xa2\xae/\x82\xaf\xe0\xa0\xa2\xae  A \xa2\xeb\xa1\xae\xe0  B \xa2\xeb\xe5\xae\xa4 (\xa1\xa5\xa7 \xe1\xae\xe5\xe0\xa0\xad\xa5\xad\xa8\xef)", "Arriba/Abajo  Izq/Der  A elegir  B volver (sin guardar)")
-                    : T("Up/Down move   Left/Right change   A select   B back", "\x82\xa2\xa5\xe0\xe5/\x82\xad\xa8\xa7  \x82\xab\xa5\xa2\xae/\x82\xaf\xe0\xa0\xa2\xae  A \xa2\xeb\xa1\xae\xe0  B \xad\xa0\xa7\xa0\xa4", "Arriba/Abajo  Izq/Der  A elegir  B volver"));
+    footer(e->dirty ? T("Up/Down move   Left/Right change   A select   B back drops unsaved changes", "\202\242\245\340\345/\202\255\250\247  \202\253\245\242\256/\202\257\340\240\242\256  A \242\353\241\256\340  B \242\353\345\256\244 (\241\245\247 \341\256\345\340\240\255\245\255\250\357)", "Arriba/Abajo  Izq/Der  A elegir  B volver (sin guardar)")
+                    : T("Up/Down move   Left/Right change   A select   B back", "\202\242\245\340\345/\202\255\250\247  \202\253\245\242\256/\202\257\340\240\242\256  A \242\353\241\256\340  B \255\240\247\240\244", "Arriba/Abajo  Izq/Der  A elegir  B volver"));
 }
 
 #define CANDIDATES_MAX (KAIHEN_INI_MAX_GAMES + GAMES_MAX + INSTALLED_MAX)
@@ -1189,17 +1189,17 @@ static void draw_module(void)
            app.module.backup ? COL_GOOD : COL_BAD);
 
         const int global = kaihen_ini_global_attach(app.kaihen_ini);
-    kv_row(T("Default spoof mode", "\x90\xa5\xa6\xa8\xac \xaf\xae\xa4\xac\xa5\xad\xeb", "Modo de hook"),
-           !app.kaihen_ini_readable ? T("Unknown (kaihen.ini unreadable)", "\x8d\xa5\xa8\xa7\xa2\xa5\xe1\xe2\xad\xae (\xae\xe8\xa8\xa1\xaa\xa0 kaihen.ini)", "Desconocido (error kaihen.ini)") :
-           global ? T("All Switch 2 games", "\x82\xe1\xa5 \xa8\xa3\xe0\xeb Switch 2", "Todos los juegos Switch 2") : T("Whitelist only (per-game)", "\x92\xae\xab\xec\xaa\xae \xa1\xa5\xab\xeb\xa9 \xe1\xaf\xa8\xe1\xae\xaa", "Solo lista permitida"),
+    kv_row(T("Default spoof mode", "\220\245\246\250\254 \257\256\244\254\245\255\353", "Modo de hook"),
+           !app.kaihen_ini_readable ? T("Unknown (kaihen.ini unreadable)", "\215\245\250\247\242\245\341\342\255\256 (\256\350\250\241\252\240 kaihen.ini)", "Desconocido (error kaihen.ini)") :
+           global ? T("All Switch 2 games", "\202\341\245 \250\243\340\353 Switch 2", "Todos los juegos Switch 2") : T("Whitelist only (per-game)", "\222\256\253\354\252\256 \241\245\253\353\251 \341\257\250\341\256\252", "Solo lista permitida"),
            !app.kaihen_ini_readable ? COL_WARN : COL_GOOD);
 
     fixed_row(false, "");
-    section_row(T("// SETUP ACTIONS", "// \x93\x91\x92\x80\x8d\x8e\x82\x8a\x80", "// CONFIGURACI\xd3N"));
-    fixed_row(app.module_row == 0, T("  Install / update DockPerf hook", "  \x93\xe1\xe2\xa0\xad\xae\xa2\xa8\xe2\xec / \xae\xa1\xad\xae\xa2\xa8\xe2\xec \xe5\xe3\xaa DockPerf", "  Instalar / actualizar hook DockPerf"));
+    section_row(T("// SETUP ACTIONS", "// \223\221\222\200\215\216\202\212\200", "// CONFIGURACI\323N"));
+    fixed_row(app.module_row == 0, T("  Install / update DockPerf hook", "  \223\341\342\240\255\256\242\250\342\354 / \256\241\255\256\242\250\342\354 \345\343\252 DockPerf", "  Instalar / actualizar hook DockPerf"));
 
     fixed_row(false, "");
-    section_row(T("// GAMES USING DOCKED MODE SPOOF", "// \x88\x83\x90\x9b \x91 \x8c\x8e\x84\x93\x8b\x85\x8c DOCKPERF", "// JUEGOS CON HOOK DOCKPERF"));
+    section_row(T("// GAMES USING DOCKED MODE SPOOF", "// \210\203\220\233 \221 \214\216\204\223\213\205\214 DOCKPERF", "// JUEGOS CON HOOK DOCKPERF"));
 
     static uint64_t ids[CANDIDATES_MAX];
     const unsigned count = whitelist_candidates(ids, CANDIDATES_MAX);
@@ -1235,7 +1235,7 @@ static void draw_module(void)
                app.module_top + 1,
                (unsigned)app.module_top + visible < count ? (unsigned)app.module_top + visible : count,
                count);
-    footer(T("Up/Down move   A toggle on/off   B back", "\x82\xa2\xa5\xe0\xe5/\x82\xad\xa8\xa7  A \xa2\xaa\xab/\xa2\xeb\xaa\xab  B \xad\xa0\xa7\xa0\xa4", "Arriba/Abajo  A alternar  B volver"));
+    footer(T("Up/Down move   A toggle on/off   B back", "\202\242\245\340\345/\202\255\250\247  A \242\252\253/\242\353\252\253  B \255\240\247\240\244", "Arriba/Abajo  A alternar  B volver"));
 }
 
 static int log_line_rows(const char *line)

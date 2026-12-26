@@ -147,7 +147,7 @@ private:
     char lineClocks[96] = "CPU ---  GPU ---  MEM --- MHz";
     char lineSensors[80] = "Temp: --  Power: --";
     char lineStatus[80] = "Status: Standby";
-    char applyNote[24] = "";
+    char applyNote[48] = "";
 
     tsl::elm::CategoryHeader* profileHeader = nullptr;
     tsl::elm::ListItem* modeItem = nullptr;
