@@ -203,12 +203,12 @@ static void test_rates(void)
 {
     uint32_t out[RATES_MAX];
     const DockPerfClockRange unknown = { .cap_hz = 2500000000u };
-    assert(rates_offered(RateCpu, &unknown, out) == 3 && out[0] == 0 && out[2] == 1702400000u);
+    assert(rates_offered(RateCpu, &unknown, out) == 10 && out[0] == 0 && out[3] == 998400000u && out[9] == 1702400000u);
     // The console's range and DockPerf's cap leave out higher rates.
     const DockPerfClockRange cpu = { .list_type = 2, .min_hz = 115200000, .max_hz = 1600000000, .cap_hz = 2500000000u };
-    assert(rates_offered(RateCpu, &cpu, out) == 2 && out[1] == 1523200000u);
+    assert(rates_offered(RateCpu, &cpu, out) == 9 && out[8] == 1523200000u);
     const DockPerfClockRange gpu = { .cap_hz = 1007250000u };
-    assert(rates_offered(RateGpu, &gpu, out) == 2 && out[1] == 1007250000u);
+    assert(rates_offered(RateGpu, &gpu, out) == 8 && out[3] == 561000000u && out[7] == 1007250000u);
     char text[24];
     rates_format(0, text, sizeof(text));
     assert(!strcmp(text, "system"));

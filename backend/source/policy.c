@@ -25,8 +25,7 @@ void policy_report(ReportState *state, const ReportInput *input, uint8_t *op, ui
                     break;
                 case DockPerfMode_Docked:
                 case DockPerfMode_HandheldPlus:
-                    if (!input->real_known || input->real_docked || !input->plugged || input->hot ||
-                        input->failed)
+                    if (!input->real_known || input->hot || input->failed)
                         state->docked_report = false;
                     else if (input->registering || input->holding)
                         state->docked_report = true;
@@ -52,7 +51,10 @@ void policy_report(ReportState *state, const ReportInput *input, uint8_t *op, ui
 bool policy_hold_eligible(bool enabled, const DockPerfProfile *profile, bool focus, bool plugged,
                           bool real_known, bool real_docked)
 {
-    const bool boost_mode = profile->mode == DockPerfMode_Docked ||
-                            profile->mode == DockPerfMode_HandheldPlus;
-    return enabled && boost_mode && focus && plugged && real_known && !real_docked;
+    (void)plugged;
+    (void)real_docked;
+    const bool managed_mode = profile->mode == DockPerfMode_Docked ||
+                              profile->mode == DockPerfMode_Handheld ||
+                              profile->mode == DockPerfMode_HandheldPlus;
+    return enabled && managed_mode && focus && real_known;
 }

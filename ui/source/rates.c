@@ -3,9 +3,12 @@
 #include <stdio.h>
 
 static const uint32_t presets[RateClockCount][RATES_MAX] = {
-    [RateCpu] = { 0, 1523200000u, 1702400000u },
-    [RateGpu] = { 0, 1007250000u, 1389750000u },
-    [RateMem] = { 0, 3200000000u, 3750000000u },
+    [RateCpu] = { 0, 512000000u, 716800000u, 998400000u, 1100800000u,
+                  1228800000u, 1331200000u, 1433600000u, 1523200000u, 1702400000u },
+    [RateGpu] = { 0, 306000000u, 459000000u, 561000000u, 688500000u,
+                  803250000u, 905250000u, 1007250000u, 1198500000u, 1389750000u },
+    [RateMem] = { 0, 1331200000u, 1600000000u, 2133000000u, 2400000000u,
+                  2666000000u, 2933000000u, 3200000000u, 3466000000u, 3750000000u },
 };
 
 unsigned rates_offered(int clock, const DockPerfClockRange *range, uint32_t *out)

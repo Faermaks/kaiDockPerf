@@ -193,17 +193,15 @@ static void test_policy(void)
     in.registering = false;
     policy_report(&state, &in, &op, &perf);
     assert(op == DOCKPERF_OP_CONSOLE);
-    // Unplugged: handheld at once; plugged again, only once the clocks are held.
+    // Docked profile stays active on battery and in dock when real_known && !hot && !failed.
     in.plugged = false;
     policy_report(&state, &in, &op, &perf);
-    assert(op == DOCKPERF_REPORT_PASSTHROUGH && perf == DOCKPERF_REPORT_PASSTHROUGH);
+    assert(op == DOCKPERF_OP_CONSOLE && perf == DOCKPERF_PERF_BOOST && state.docked_report);
     in.plugged = true;
-    policy_report(&state, &in, &op, &perf);
-    assert(op == DOCKPERF_REPORT_PASSTHROUGH);
     in.holding = true;
     policy_report(&state, &in, &op, &perf);
     assert(op == DOCKPERF_OP_CONSOLE);
-    // Heat and a failed hold end it; so does the real dock, whose own mode the game then reads.
+    // Heat and a failed hold still end it for safety.
     in.hot = true;
     policy_report(&state, &in, &op, &perf);
     assert(op == DOCKPERF_REPORT_PASSTHROUGH);
@@ -216,12 +214,8 @@ static void test_policy(void)
     in.failed = false;
     in.real_docked = true;
     policy_report(&state, &in, &op, &perf);
-    assert(op == DOCKPERF_REPORT_PASSTHROUGH && !state.docked_report);
-    // Unplugged at launch: handheld.
+    assert(op == DOCKPERF_OP_CONSOLE && perf == DOCKPERF_PERF_BOOST && state.docked_report);
     in.real_docked = false;
-    in.plugged = false;
-    policy_report(&state, &in, &op, &perf);
-    assert(op == DOCKPERF_REPORT_PASSTHROUGH);
     // APM unknown: report nothing.
     in.plugged = true;
     in.real_known = false;
@@ -251,11 +245,15 @@ static void test_policy(void)
     profile.mode = DockPerfMode_Docked;
     assert(policy_hold_eligible(true, &profile, true, true, true, false));
     assert(!policy_hold_eligible(true, &profile, false, true, true, false));
-    assert(!policy_hold_eligible(true, &profile, true, false, true, false));
-    assert(!policy_hold_eligible(true, &profile, true, true, true, true));
+    assert(policy_hold_eligible(true, &profile, true, false, true, false));
+    assert(policy_hold_eligible(true, &profile, true, true, true, true));
     assert(!policy_hold_eligible(true, &profile, true, true, false, false));
     assert(!policy_hold_eligible(false, &profile, true, true, true, false));
     profile.mode = DockPerfMode_Handheld;
+    assert(policy_hold_eligible(true, &profile, true, true, true, false));
+    profile.mode = DockPerfMode_HandheldPlus;
+    assert(policy_hold_eligible(true, &profile, true, false, true, true));
+    profile.mode = DockPerfMode_System;
     assert(!policy_hold_eligible(true, &profile, true, true, true, false));
         // Handheld+: handheld operation mode with boosted performance mode and clock holds.
     profile.mode = DockPerfMode_HandheldPlus;
@@ -356,12 +354,7 @@ static void test_hold(void)
                      .resume_mc = 65000, .pid = 55 };
 #define STEP(ms) (in.elapsed_ms = (ms), hold_run(log, &io, &apm_io, rates, &hold, &in))
 
-    // Above handheld rate (768 MHz): nothing starts until clocks settle at or below 561 MHz.
-    mock.hz[ClockGpu] = 768000000;
-    STEP(0);
-    STEP(5000);
-    assert(!hold.holding && !mock.writes);
-    // 3 s at 561 MHz, then GPU and memory go up; the CPU is left to the system.
+    // Waits 3 s to settle, then holds GPU and memory; the CPU is left to the system.
     mock.hz[ClockGpu] = 561000000;
     STEP(6000);
     STEP(8000);
@@ -385,12 +378,11 @@ static void test_hold(void)
     in.eligible = true;
     STEP(13000);
     assert(hold.holding && mock.hz[ClockGpu] == 1007250000);
-    // Docked: the dock's rates equal ours, and the system owns them. Nothing is written.
-    const unsigned writes = mock.writes;
+    // Dock state change releases and restores previous base rates so new base rates are captured.
     in.docked = true;
-    in.eligible = false;
+    in.eligible = true;
     STEP(17000);
-    assert(!hold.holding && mock.writes == writes && mock.hz[ClockGpu] == 1007250000);
+    assert(!hold.holding && mock.hz[ClockGpu] == 561000000 && mock.hz[ClockMem] == 2133000000u);
     in.docked = false;
     mock.hz[ClockGpu] = 561000000;
     mock.hz[ClockMem] = 2133000000u;
@@ -419,13 +411,13 @@ static void test_hold(void)
     STEP(35000);
     assert(hold.holding && mock.hz[ClockGpu] == 768000000);
 
-    // A new launch starts over; a CPU target at or below the current rate is skipped, not failed.
+    // A new launch starts over; a lower CPU target (e.g. 998.4 MHz docked in handheld) is applied!
     target[ClockCpu] = 998400000;
     in.pid = 56;
     STEP(36000);
     assert(!hold.holding && hold.pid == 56 && mock.hz[ClockGpu] == 561000000);
     STEP(39000);
-    assert(hold.holding && !hold.failed && mock.hz[ClockCpu] == 1100800000 && !hold.clock[ClockCpu].want_hz);
+    assert(hold.holding && !hold.failed && mock.hz[ClockCpu] == 998400000 && hold.clock[ClockCpu].want_hz == 998400000);
     STEP(40000);
     assert(hold.holding);
 

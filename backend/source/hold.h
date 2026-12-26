@@ -50,6 +50,7 @@ typedef struct {
     bool hot;    // set at the limit, cleared below the resume temperature
     bool stable;
     bool held; // a hold started during this launch
+    bool started_docked; // dock state when the current hold began
     uint64_t stable_since_ms;
     ClockOverride clock[ClockCount];
     uint32_t reapplied;

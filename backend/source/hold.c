@@ -85,36 +85,21 @@ static bool restore_clock(FILE *log, const ClockIo *io, int clock, ClockOverride
     return true;
 }
 
-// Docked rates equal the hold's, so a restore would read "ours" and write the handheld rates over
-// the dock's. Docked, the system owns the clocks.
-static void forget_all(FILE *log, HoldState *hold)
-{
-    for (int i = 0; i < ClockCount; i++) {
-        if (hold->clock[i].applied_hz)
-            fprintf(log, " %s_restore=docked_system_owned", clock_names[i]);
-        hold->clock[i].applied_hz = 0;
-    }
-}
-
 bool hold_release(FILE *log, const ClockIo *io, const ApmIo *apm_io, HoldState *hold, bool docked, const char *reason)
 {
-    fprintf(log, " hold_event=release_%s", reason);
-    if (docked) {
-        forget_all(log, hold);
-    } else {
-        bool ok = true;
-        // Lower GPU and CPU first, Memory last so GPU never runs at boost clocks with slow RAM.
-        static const int order[] = { ClockGpu, ClockCpu, ClockMem };
-        for (int i = 0; i < ClockCount; i++)
-            ok = restore_clock(log, io, order[i], &hold->clock[order[i]]) && ok;
-        if (apm_io && apm_io->set_normal) {
-            const int apm_rc = apm_io->set_normal();
-            fprintf(log, " apm_normal_rc=0x%08x", (unsigned)apm_rc);
-        }
-        if (!ok) {
-            fputs(" hold_event=restore_failed", log);
-            return false;
-        }
+    fprintf(log, " hold_event=release_%s docked=%d", reason, docked ? 1 : 0);
+    bool ok = true;
+    // Lower GPU and CPU first, Memory last so GPU never runs at boost clocks with slow RAM.
+    static const int order[] = { ClockGpu, ClockCpu, ClockMem };
+    for (int i = 0; i < ClockCount; i++)
+        ok = restore_clock(log, io, order[i], &hold->clock[order[i]]) && ok;
+    if (!docked && apm_io && apm_io->set_normal) {
+        const int apm_rc = apm_io->set_normal();
+        fprintf(log, " apm_normal_rc=0x%08x", (unsigned)apm_rc);
+    }
+    if (!ok) {
+        fputs(" hold_event=restore_failed", log);
+        return false;
     }
     hold->holding = false;
     hold->stable = false;
@@ -212,42 +197,55 @@ static void start_hold(FILE *log, const ClockIo *io, const ApmIo *apm_io, const 
             hold->failed = true;
             return;
         }
-        if (target <= input->now[i]) {
-            fprintf(log, " %s_skip=at_or_above_target", clock_names[i]);
+        if (target == input->now[i]) {
+            fprintf(log, " %s_skip=at_target", clock_names[i]);
             continue;
         }
         want[i] = target;
     }
     fputs(" hold_event=start", log);
-    ApmBoostResult ab = apm_enter_boost(apm_io);
-    hold->apm_mode_after = ab.mode_after;
-    hold->apm_boost_rc_last = ab.set_rc;
-    fprintf(log, " apm_mode_before=%s apm_mode_after=%s apm_boost_rc=0x%08x apm_boost_ok=%d",
-            apm_mode_name(ab.mode_before), apm_mode_name(ab.mode_after),
-            (unsigned)ab.set_rc, ab.is_boost ? 1 : 0);
-    if (!ab.is_boost) {
-        fputs(" [WARN] APM boost not entered; skipping clock apply\n", log);
-        hold->failed = true;
-        hold->held = true;
-        hold->holding = false;
-        return;
+    const bool need_boost = !input->docked &&
+                            ((want[ClockGpu] && want[ClockGpu] > HANDHELD_GPU_HZ) ||
+                             (want[ClockCpu] && want[ClockCpu] > 1100800000u) ||
+                             (want[ClockMem] && want[ClockMem] > 2133000000u));
+    if (need_boost) {
+        ApmBoostResult ab = apm_enter_boost(apm_io);
+        hold->apm_mode_after = ab.mode_after;
+        hold->apm_boost_rc_last = ab.set_rc;
+        fprintf(log, " apm_mode_before=%s apm_mode_after=%s apm_boost_rc=0x%08x apm_boost_ok=%d",
+                apm_mode_name(ab.mode_before), apm_mode_name(ab.mode_after),
+                (unsigned)ab.set_rc, ab.is_boost ? 1 : 0);
+        if (!ab.is_boost)
+            fputs(" [WARN] APM boost not entered; trying clkrst directly", log);
     }
     hold->held = true;
+    hold->started_docked = input->docked;
     for (int i = 0; i < ClockCount; i++)
         hold->clock[i] = (ClockOverride){
             .target_hz = input->target[i], .want_hz = want[i], .base_hz = input->now[i],
         };
     hold->holding = true;
-// Raise Memory first, then CPU and GPU so GPU always has full memory bandwidth.
-static const int order[] = { ClockMem, ClockCpu, ClockGpu };
-for (int i = 0; i < ClockCount; i++) {
-const int c = order[i];
-if (want[c] && !apply_clock(log, io, c, &hold->clock[c], want[c], "apply")) {
-hold->failed = true;
-hold_release(log, io, apm_io, hold, input->docked, "apply_failed");
-return;
-}
-}
+    // Lower GPU/CPU before Memory; raise Memory before CPU/GPU.
+    static const int down_order[] = { ClockGpu, ClockCpu, ClockMem };
+    static const int up_order[] = { ClockMem, ClockCpu, ClockGpu };
+    for (int i = 0; i < ClockCount; i++) {
+        const int c = down_order[i];
+        if (want[c] && want[c] < input->now[c] &&
+            !apply_clock(log, io, c, &hold->clock[c], want[c], "apply")) {
+            hold->failed = true;
+            hold_release(log, io, apm_io, hold, input->docked, "apply_failed");
+            return;
+        }
+    }
+    for (int i = 0; i < ClockCount; i++) {
+        const int c = up_order[i];
+        if (want[c] && want[c] > input->now[c] &&
+            !apply_clock(log, io, c, &hold->clock[c], want[c], "apply")) {
+            hold->failed = true;
+            hold_release(log, io, apm_io, hold, input->docked, "apply_failed");
+            return;
+        }
+    }
 }
 bool hold_run(FILE *log, const ClockIo *io, const ApmIo *apm_io, const RateTable rates[ClockCount], HoldState *hold,
 const HoldInput *input)
@@ -272,7 +270,7 @@ fputs(" hold_event=cooled", log);
 event = true;
 }
 if (hold->holding) {
-const char *reason = input->docked ? "docked" : !input->eligible ? "ineligible" :
+const char *reason = (hold->started_docked != input->docked) ? "dock_changed" : !input->eligible ? "ineligible" :
 hold->hot ? "hot" : hold->failed ? "failed" :
 targets_changed(hold, input->target) ? "config_changed" : NULL;
 if (reason) {
@@ -297,8 +295,7 @@ hold->failed = true;
 hold_release(log, io, apm_io, hold, input->docked, "reapply_failed");
 }
 }
-} else if (!hold->failed && input->eligible && !hold->hot &&
-input->now[ClockGpu] > 0 && input->now[ClockGpu] <= HANDHELD_GPU_HZ) {
+} else if (!hold->failed && input->eligible && !hold->hot && input->now[ClockGpu] > 0) {
 if (!hold->stable) {
 hold->stable = true;
 hold->stable_since_ms = input->elapsed_ms;
