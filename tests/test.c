@@ -193,10 +193,10 @@ static void test_policy(void)
     in.registering = false;
     policy_report(&state, &in, &op, &perf);
     assert(op == DOCKPERF_OP_CONSOLE);
-    // Docked profile stays active on battery and in dock when real_known && !hot && !failed.
+    // Docked (smart guard ON): drops spoof on battery / weak charger to avoid /2 CPU throttle.
     in.plugged = false;
     policy_report(&state, &in, &op, &perf);
-    assert(op == DOCKPERF_OP_CONSOLE && perf == DOCKPERF_PERF_BOOST && state.docked_report);
+    assert(op == DOCKPERF_REPORT_PASSTHROUGH && !state.docked_report);
     in.plugged = true;
     in.holding = true;
     policy_report(&state, &in, &op, &perf);
@@ -242,29 +242,37 @@ static void test_policy(void)
     policy_report(&state, &in, &op, &perf);
     assert(op == DOCKPERF_REPORT_PASSTHROUGH && perf == DOCKPERF_REPORT_PASSTHROUGH);
 
+    // Docked & Handheld: smart power guard ON (require plugged || real_docked).
     profile.mode = DockPerfMode_Docked;
     assert(policy_hold_eligible(true, &profile, true, true, true, false));
     assert(!policy_hold_eligible(true, &profile, false, true, true, false));
-    assert(policy_hold_eligible(true, &profile, true, false, true, false));
-    assert(policy_hold_eligible(true, &profile, true, true, true, true));
+    assert(!policy_hold_eligible(true, &profile, true, false, true, false));
+    assert(policy_hold_eligible(true, &profile, true, false, true, true));
     assert(!policy_hold_eligible(true, &profile, true, true, false, false));
     assert(!policy_hold_eligible(false, &profile, true, true, true, false));
     profile.mode = DockPerfMode_Handheld;
     assert(policy_hold_eligible(true, &profile, true, true, true, false));
-    profile.mode = DockPerfMode_HandheldPlus;
+    assert(!policy_hold_eligible(true, &profile, true, false, true, false));
     assert(policy_hold_eligible(true, &profile, true, false, true, true));
-    profile.mode = DockPerfMode_System;
-    assert(!policy_hold_eligible(true, &profile, true, true, true, false));
-        // Handheld+: handheld operation mode with boosted performance mode and clock holds.
+    // Handheld+ (experimental): system handheld + power guard OFF.
     profile.mode = DockPerfMode_HandheldPlus;
+    assert(policy_hold_eligible(true, &profile, true, false, true, false));
+    assert(policy_hold_eligible(true, &profile, true, false, true, true));
     in.enabled = true;
     in.test = &(TestConfig){ .hook = HookSpoof, .spoof_op = true, .spoof_perf = true };
     in.real_docked = false;
-    in.plugged = true;
+    in.plugged = false;
     in.registering = true;
     policy_report(&state, &in, &op, &perf);
-    assert(op == DOCKPERF_OP_HANDHELD && perf == DOCKPERF_PERF_BOOST && state.docked_report);
+    assert(op == DOCKPERF_OP_HANDHELD && perf == DOCKPERF_PERF_NORMAL && !state.docked_report);
+    // Docked+ (experimental): docked spoof + power guard OFF (works on battery too).
+    profile.mode = DockPerfMode_DockedPlus;
+    assert(policy_hold_eligible(true, &profile, true, false, true, false));
     assert(policy_hold_eligible(true, &profile, true, true, true, false));
+    policy_report(&state, &in, &op, &perf);
+    assert(op == DOCKPERF_OP_CONSOLE && perf == DOCKPERF_PERF_BOOST && state.docked_report);
+    profile.mode = DockPerfMode_System;
+    assert(!policy_hold_eligible(true, &profile, true, true, true, false));
 
 }
 

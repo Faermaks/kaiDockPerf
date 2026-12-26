@@ -42,6 +42,7 @@ typedef enum {
     DockPerfMode_Docked = 1,
     DockPerfMode_Handheld = 2,
     DockPerfMode_HandheldPlus = 3,
+    DockPerfMode_DockedPlus = 4,
 } DockPerfMode;
 
 typedef enum {

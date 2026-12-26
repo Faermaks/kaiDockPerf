@@ -428,7 +428,8 @@ static const char *mode_name(int64_t mode)
 {
     return mode == DockPerfMode_Docked ? T("docked", "\244\256\252", "dock") :
            mode == DockPerfMode_Handheld ? T("handheld", "\257\256\340\342\240\342\250\242", "port\341til") :
-           mode == DockPerfMode_HandheldPlus ? T("handheld+", "\257\256\340\342\240\342\250\242+", "port\341til+") : T("system", "\341\250\341\342\245\254\240", "sistema");
+           mode == DockPerfMode_HandheldPlus ? T("handheld+", "\257\256\340\342\240\342\250\242+", "port\341til+") :
+           mode == DockPerfMode_DockedPlus ? T("docked+", "\244\256\252+", "dock+") : T("system", "\341\250\341\342\245\254\240", "sistema");
 }
 
 static void field_text(int field, int64_t value, char *out, unsigned size)
@@ -1032,9 +1033,12 @@ static void draw_editor(void)
         } else {
             field_text(f, e->value[f], value, sizeof(value));
         }
+        const bool is_exp_mode = f == FieldMode &&
+                                 (e->value[f] == DockPerfMode_HandheldPlus || e->value[f] == DockPerfMode_DockedPlus);
         const bool is_exp_hz = f >= FieldCpu && e->value[f] > 0 &&
                                rates_is_experimental_hz(f - FieldCpu, (uint32_t)e->value[f]);
-        if (is_exp_hz) {
+        const bool is_warn = is_exp_mode || is_exp_hz;
+        if (is_warn) {
             const size_t len = strlen(value);
             if (len + 7 < sizeof(value))
                 snprintf(value + len, sizeof(value) - len, " [EXP]");
@@ -1044,11 +1048,20 @@ static void draw_editor(void)
         ui_append_colored(setting_row, sizeof(setting_row), " ", COL_LABEL);
         char name_col[32];
         snprintf(name_col, sizeof(name_col), "%-18s", names[f]);
-        ui_append_colored(setting_row, sizeof(setting_row), name_col, COL_LABEL);
+        ui_append_colored(setting_row, sizeof(setting_row), name_col, is_exp_mode ? COL_WARN : COL_LABEL);
         ui_append_colored(setting_row, sizeof(setting_row), "< ", COL_ACCENT);
-        ui_append_colored(setting_row, sizeof(setting_row), value, is_exp_hz ? COL_WARN : COL_TITLE);
+        ui_append_colored(setting_row, sizeof(setting_row), value, is_warn ? COL_WARN : COL_TITLE);
         ui_append_colored(setting_row, sizeof(setting_row), " >", COL_ACCENT);
         fixed_row(e->row == row, setting_row);
+        if (is_exp_mode) {
+            char mwarn[256];
+            mwarn[0] = '\0';
+            ui_append_colored(mwarn, sizeof(mwarn), "  [ ! ] ", COL_WARN);
+            ui_append_colored(mwarn, sizeof(mwarn),
+                              T("Power guard OFF! On battery CPU may drop to /2.", "\207\240\351\250\342\240 \257\250\342\240\255\250\357 \202\233\212\213! \215\240 \241\240\342\240\340\245\245 CPU \254\256\246\245\342 \244\245\253\250\342\354\341\357 /2.", "Sin protecci\363n! En bater\355a la CPU puede bajar /2."),
+                              COL_WARN);
+            fixed_row(false, mwarn);
+        }
         const char *description = ui_str(f == FieldMode ? S_DESC_MODE :
                                          f == FieldNotify ? S_DESC_NOTIFY :
                                          f == FieldCpu ? S_DESC_CPU :
@@ -1564,6 +1577,7 @@ static void change_field(Editor *e, int field, int step)
         options[count++] = DockPerfMode_Docked;
         options[count++] = DockPerfMode_Handheld;
         options[count++] = DockPerfMode_HandheldPlus;
+        options[count++] = DockPerfMode_DockedPlus;
     } else if (field == FieldNotify) {
         options[count++] = 0;
         options[count++] = 1;

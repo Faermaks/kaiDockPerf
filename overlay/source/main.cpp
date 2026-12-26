@@ -38,13 +38,14 @@ const char* modeName(uint8_t mode) {
         case DockPerfMode_System:       return TR("System", "Система", "Sistema");
         case DockPerfMode_Docked:       return TR("Docked", "Док", "Dock");
         case DockPerfMode_Handheld:     return TR("Handheld", "Портатив", "Portátil");
-        case DockPerfMode_HandheldPlus: return TR("Handheld+", "Портатив+", "Portátil+");
+        case DockPerfMode_HandheldPlus: return TR("Handheld+ [EXP]", "Портатив+ [EXP]", "Portátil+ [EXP]");
+        case DockPerfMode_DockedPlus:   return TR("Docked+ [EXP]", "Док+ [EXP]", "Dock+ [EXP]");
         default:                        return TR("Unknown", "Неизвестно", "Desconocido");
     }
 }
 
 uint8_t nextMode(uint8_t mode) {
-    return (mode + 1) % 4;
+    return (mode + 1) % 5;
 }
 
 bool hasBuildId(const uint8_t id[DOCKPERF_BUILD_ID_SIZE]) {
@@ -399,7 +400,15 @@ public:
             renderer->drawString(lineClocks, false, x + 10, y + 36, 15, renderer->a(tsl::style::color::ColorHighlight));
             renderer->drawString(lineSensors, false, x + 10, y + 54, 15, renderer->a(tsl::style::color::ColorText));
             renderer->drawString(lineStatus, false, x + 10, y + 72, 15, renderer->a(tsl::style::color::ColorDescription));
-            if (rates_get_experimental()) {
+            const bool expMode = profile.mode == DockPerfMode_HandheldPlus ||
+                                 profile.mode == DockPerfMode_DockedPlus;
+            if (expMode) {
+                renderer->drawString(
+                    TR("! [EXP] Power guard OFF (battery CPU /2 risk)",
+                       "! [EXP] Защита ВЫКЛ (на батарее CPU /2)",
+                       "! [EXP] Sin protección (batería CPU /2)"),
+                    false, x + 10, y + 90, 13, renderer->a(tsl::style::color::ColorHighlight));
+            } else if (rates_get_experimental()) {
                 renderer->drawString(
                     TR("! UNTESTED experim. clocks (crash/heat risk)",
                        "! НЕ ПРОВЕРЕНО: риск вылета / перегрева",

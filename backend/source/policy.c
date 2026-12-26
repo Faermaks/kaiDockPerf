@@ -19,20 +19,32 @@ void policy_report(ReportState *state, const ReportInput *input, uint8_t *op, ui
         default:
             switch (input->profile->mode) {
                 case DockPerfMode_Handheld:
+                case DockPerfMode_HandheldPlus:
+                    // System handheld mode (Handheld+ simply skips the battery/power guard).
                     state->docked_report = false;
                     *op = DOCKPERF_OP_HANDHELD;
                     *perf = DOCKPERF_PERF_NORMAL;
                     break;
                 case DockPerfMode_Docked:
-                case DockPerfMode_HandheldPlus:
+                    // Smart power guard ON: only spoof docked when on a strong charger or in dock.
+                    if (!input->real_known || (!input->plugged && !input->real_docked) ||
+                        input->hot || input->failed)
+                        state->docked_report = false;
+                    else if (input->registering || input->holding)
+                        state->docked_report = true;
+                    if (state->docked_report) {
+                        *op = DOCKPERF_OP_CONSOLE;
+                        *perf = DOCKPERF_PERF_BOOST;
+                    }
+                    break;
+                case DockPerfMode_DockedPlus:
+                    // Experimental: spoof docked with power guard OFF (works on battery too).
                     if (!input->real_known || input->hot || input->failed)
                         state->docked_report = false;
                     else if (input->registering || input->holding)
                         state->docked_report = true;
                     if (state->docked_report) {
-                        *op = input->profile->mode == DockPerfMode_HandheldPlus
-                                  ? DOCKPERF_OP_HANDHELD
-                                  : DOCKPERF_OP_CONSOLE;
+                        *op = DOCKPERF_OP_CONSOLE;
                         *perf = DOCKPERF_PERF_BOOST;
                     }
                     break;
@@ -51,10 +63,18 @@ void policy_report(ReportState *state, const ReportInput *input, uint8_t *op, ui
 bool policy_hold_eligible(bool enabled, const DockPerfProfile *profile, bool focus, bool plugged,
                           bool real_known, bool real_docked)
 {
-    (void)plugged;
-    (void)real_docked;
-    const bool managed_mode = profile->mode == DockPerfMode_Docked ||
-                              profile->mode == DockPerfMode_Handheld ||
-                              profile->mode == DockPerfMode_HandheldPlus;
-    return enabled && managed_mode && focus && real_known;
+    if (!enabled || !focus || !real_known)
+        return false;
+    switch (profile->mode) {
+        case DockPerfMode_Docked:
+        case DockPerfMode_Handheld:
+            // Smart power guard: prevent Switch 2's battery/weak-charger /2 CPU throttle.
+            return plugged || real_docked;
+        case DockPerfMode_HandheldPlus:
+        case DockPerfMode_DockedPlus:
+            // Experimental modes: power guard intentionally OFF.
+            return true;
+        default:
+            return false;
+    }
 }
