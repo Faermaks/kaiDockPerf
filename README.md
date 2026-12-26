@@ -1,4 +1,6 @@
-# kaiDockPerf (Custom Fork — EN / RU / ES)
+# kaiDockPerf (Custom Fork v1.0.3.2 — EN / RU / ES)
+
+> **Нумерация версий форка:** `v1.0.3.1` — первая правка (добавлен 4-й слот частоты в `dockperf-ui.nro`); `v1.0.3.2` — текущая сборка (3 языка `EN/RU/ES`, переключатель `Нестанд. частоты`, шрифт `2×2` в стиле `libnx`, фикс `Д/д` и `И/и`, обновлённый бэкенд и `dockperf.nsp`).
 
 **Неофициальный форк** плагина [bokalmaga/kaiDockPerf](https://github.com/bokalmaga/kaiDockPerf) для **Nintendo Switch 2 (`kaiHEN`)**.
 
@@ -51,6 +53,8 @@
 
 ### Шаг 2. Скопируйте файлы на SD-карту
 1. Положите `dockperf.nso` в `sd:/kaihen/plugins/dockperf/dockperf.nso` *(для актуального `SeanHeuc/kaihen`)*.
+   > [!IMPORTANT]
+   > **Если в `sd:/kaihen/plugins/dockperf/` уже лежит старый файл `dockperf.nsp` — ОБЯЗАТЕЛЬНО удалите или замените его!** В актуальном `kaiHEN` это кэшированный пакет запуска плагина: если оставить старый `dockperf.nsp`, консоль продолжит грузить **старый бэкенд**, даже когда вы обновили `dockperf.nso`.
 2. Скопируйте нужный `dockperf-ui*.nro` в `sd:/switch/`.
 3. По желанию скопируйте нужный `dockperf*.ovl` в `sd:/switch/.overlays/`.
 
@@ -125,5 +129,5 @@ attach = 0
   - **OFF (default):** 4 baseline values per domain (`CPU: 0, 998.4, 1523.2, 1702.4 MHz`; `GPU: 0, 561, 1007.25, 1389.75 MHz`; `RAM: 0, 2133, 3200, 3750 MHz`).
   - **ON:** unlocks all 10 steps with an explicit warning and `[EXP]` badges (untested; risk of crashes/overheating/throttling).
 - **3 languages included:** `EN`, `RU` (crisp `CP866` `libnx`-matched bitmap font), and `ES` (`Latin-1`).
-- **Quick install:** copy `sd/kaihen/plugins/dockperf.nso` → `sd:/kaihen/plugins/dockperf/dockperf.nso` (new `kaiHEN`), desired `languages/<LANG>/dockperf-ui*.nro` → `sd:/switch/`, and optional `dockperf*.ovl` → `sd:/switch/.overlays/`. Keep `[modules] attach = 0` in `kaihen.ini` and **never** whitelist the game you use to start `kaiHEN`.
+- **Quick install:** copy `sd/kaihen/plugins/dockperf.nso` → `sd:/kaihen/plugins/dockperf/dockperf.nso` (new `kaiHEN`, **and remove any old cached `dockperf.nsp` there so the new backend actually loads!**), desired `languages/<LANG>/dockperf-ui*.nro` → `sd:/switch/`, and optional `dockperf*.ovl` → `sd:/switch/.overlays/`. Keep `[modules] attach = 0` in `kaihen.ini` and **never** whitelist the game you use to start `kaiHEN`.
 - **Using with `nx2-flow`:** set `handheldboost=off` and `CPU boost: Game's own` in `nx2-flow` so both tools do not fight over clocks. Keep `Console mode`, `FSR`, `FPS limit`, and `VRR` as desired.
