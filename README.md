@@ -6,6 +6,8 @@
 > - **`v1.0.3.1`** — первая правка (добавлен 4-й слот частоты в `dockperf-ui.nro`).
 > - **`v1.0.3.3` (Stable)** — 3 языка (`EN/RU/ES`), умная защита питания, режимы `портатив+ [EXP]` и `док+ [EXP]`, 4 базовых / 10 экспериментальных шагов частот, пересобранный `dockperf.nsp`.
 > - **`v1.0.3.4-beta` (Pre-release)** — всё из `v1.0.3.3` **+** в режиме **«Нестанд. частоты»** открываются **все аппаратные шаги частот** (`CPU 115.2–1702.4 МГц` с шагом `12.8`, `GPU 306–1389.75 МГц` с шагом `12.75`, `RAM 204–3750 МГц`) + быстрый шаг `L / R` (±10) в редакторе.
+> - **`v1.0.3.5-beta` (Pre-release)** — управление вентилятором (**6 режимов** + своя 5-точечная кривая `40/50/60/70/75 °C` с неотключаемой защитой от перегрева) и **живая телеметрия** (`SoC`, `PCB`, `Skin`, `Кулер %`, `Бат. %`) в `dockperf-ui*.nro` и `dockperf*.ovl`.
+> - **`v1.0.3.6-beta` (Pre-release)** — всё из `v1.0.3.5-beta` **+** прозрачный плавающий **`Мини-HUD (поверх игры)`** внутри `dockperf*.ovl` для работы через **Ultrahand Overlay**.
 
 > [!CAUTION]
 > **Используйте на свой страх и риск.** Неофициальное ПО для `kaiHEN`. Возможны вылеты, зависания, нагрев или потеря несохранённого прогресса. **Всегда делайте бэкап сохранений и `sd:/kaihen/`.** Не используйте онлайн.
@@ -129,6 +131,76 @@ KH: FAILED at stage 'sd-verify': KH: required SD files failed verification: atta
 
 ---
 
+## Управление вентилятором и живая телеметрия (`v1.0.3.5-beta+`)
+
+Проверено на реальной Nintendo Switch 2 (`23.0.1`): работают и смена режимов, и своя кривая оборотов. Настройки хранятся в **`sd:/kaihen/config/dockperf-fan.cfg`** и подхватываются бэкендом автоматически (раз в ~2 с).
+
+### Режимы работы кулера
+
+| Режим | Ключ в конфиге | Поведение |
+| --- | --- | --- |
+| **Авто (сток)** | `auto` | По умолчанию. Штатная кривая Nintendo **не отключается** и не трогается. |
+| **Тихий** | `quiet` | Мягкая кривая: `40°C → 20%`, `50°C → 25%`, `60°C → 35%`, `70°C → 55%`, `75°C → 85%` |
+| **Баланс** | `balanced` | Сбалансированная: `40°C → 25%`, `50°C → 35%`, `60°C → 50%`, `70°C → 70%`, `75°C → 90%` |
+| **Громкий** | `loud` | Агрессивная: `40°C → 40%`, `50°C → 60%`, `60°C → 80%`, `70°C → 95%`, `75°C → 100%` |
+| **Фикс %** | `fixed` | Фиксированная скорость **`20–100%`** (с учётом защиты от перегрева ниже) |
+| **Своя кривая** | `custom` | Все **5 стандартных точек (`40 / 50 / 60 / 70 / 75 °C`)** задаются вручную в `dockperf-ui*.nro → Вентилятор` с шагом `5%` |
+
+> [!WARNING]
+> **Неотключаемая термозащита (fail-safe):** в любом режиме (включая `Тихий`, `Фикс 20%` и `Свою кривую`):
+> - минимум скорости — **`20%`**;
+> - при **`SoC >= 75 °C`** или **`Skin >= 52 °C`** обороты принудительно поднимаются минимум до **`85%`**;
+> - при **`SoC >= 80 °C`** или **`Skin >= 55 °C`** — принудительно **`100%`**.
+
+### Живая телеметрия
+
+Только безопасное чтение системных сенсоров (`ts`, `tc`, `fan`, `psm` — без `pcvInitialize()` и без записи низкоуровневых регистров):
+- **`SoC °C`** — температура чипа (`LocationExternal`);
+- **`PCB °C`** — температура платы (`LocationInternal`);
+- **`Skin °C`** — температура корпуса (`tcGetSkinTemperatureMilliC`);
+- **`Кулер %`** — фактическая скорость вращения вентилятора;
+- **`Бат. %`** — заряд батареи и статус питания.
+
+Показывается в **`dockperf-ui*.nro`** (разделы **`Статус`** и **`Вентилятор`**, обновление раз в 1 с) и прямо поверх игры в **`dockperf*.ovl`**.
+
+---
+
+## Ultrahand Overlay и `Мини-HUD` (`v1.0.3.6-beta+`)
+
+Чтобы открывать **`dockperf*.ovl`** поверх любой игры, нужны **`nx-ovlloader`** и **`Ultrahand Overlay`** для Switch 2 (`kaiHEN`):
+- загрузчик: **`bokalmaga/nx-ovlloader v2.0.4-nx2`** (`nx-ovlloader-ounce.zip`)
+- меню оверлеев: **`bokalmaga/Ultrahand-Overlay v2.6.6-nx2`** (`ovlmenu.ovl`)
+
+### Куда класть файлы на SD-карту
+
+```text
+sd:/
+├── kaihen/
+│   └── plugins/
+│       └── nx-ovlloader/
+│           └── nx-ovlloader.nso
+└── switch/
+    ├── Ultrahand-Reload/
+    │   └── Ultrahand-Reload.nro
+    └── .overlays/
+        ├── ovlmenu.ovl
+        └── dockperf-ru.ovl   (или dockperf.ovl / dockperf-es.ovl)
+```
+
+### Управление
+- **Открыть Ultrahand:** **`ZL + ZR + Вниз`** *(если не открылся — стандартное Tesla-комбо **`L + Вниз + R-стик`**)* → выбрать **`DockPerf`**.
+- **В меню `DockPerf`:** сверху живая карточка (`CPU / GPU / MEM`, `SoC / PCB / Skin`, `Кулер %`, `Бат. %`), ниже — выбор профиля/частот, **`Режим кулера`**, **`Фикс кулера %`**, **`Применить и сохранить`**.
+- **Прозрачный `Мини-HUD (поверх игры)`:** пункт внизу меню `DockPerf`.
+  - Сворачивается в компактную полупрозрачную карточку в левом верхнем углу экрана (режим, пресет кулера, `CPU / GPU / MEM`, `SoC / PCB / Skin` с жёлтой/красной подсветкой от `70 / 75 °C`, `Кулер %`, `Бат. %`, питание).
+  - Возвращает управление в игру (`requestForeground(false)`) — кнопки не перехватываются.
+  - **Вернуться обратно в меню оверлея:** зажать **`L + R + Вниз`**.
+- **Обновление с `v1.0.3.5-beta` до `v1.0.3.6-beta`:** меняется только `dockperf*.ovl`, поэтому **перезагружать `kaiHEN` не нужно** — достаточно запустить `hbmenu → Ultrahand-Reload`.
+
+> [!NOTE]
+> **Про FPS в `Мини-HUD`:** внешний оверлей не имеет доступа к кадровому конвейеру произвольной игры (`nvnQueuePresentTexture`), поэтому показывает всю телеметрию железа без инжекта в процесс игры. Для просмотра FPS/разрешения используйте встроенный оверлей `nx2-flow` (при запуске через *Game loader*, ценой ~13 МБ ОЗУ игры).
+
+---
+
 ## Credits & License
 - Original plugin: [bokalmaga/kaiDockPerf](https://github.com/bokalmaga/kaiDockPerf)
 - Runtime: `kaiHEN` / `SeanHeuc/kaihen`
@@ -147,4 +219,6 @@ KH: FAILED at stage 'sd-verify': KH: required SD files failed verification: atta
 - **Experimental clocks toggle (`dockperf-exp.cfg`):** OFF = 4 safe baseline steps; ON = 10 steps (`v1.0.3.3`) or **all hardware steps** (`v1.0.3.4-beta`: 126 CPU `115.2–1702.4 MHz` / 87 GPU `306–1389.75 MHz` / 22 RAM `204–3750 MHz`, with `L/R` ±10 fast-step in UI).
 - **Switch 1 games tip:** lowering CPU while raising GPU/RAM works nicely for battery/thermals/FPS, though **loading times will be longer** (no automatic load-time CPU boost yet).
 - **Quick install:** download the single archive for your language (`-RU.zip`, `-EN.zip`, or `-ES.zip`), **extract straight to the root of your SD card** (replacing any old `dockperf.nsp` in `sd:/kaihen/plugins/dockperf/`), reboot Switch 2, and start `kaiHEN`.
+- **Fan curve & modes (`v1.0.3.5-beta+`, hardware verified):** 6 modes (`auto`, `quiet`, `balanced`, `loud`, `fixed`, `custom` 5-point curve at `40/50/60/70/75 °C`) saved in `sd:/kaihen/config/dockperf-fan.cfg`. Mandatory fail-safe: min `20%`, `>=75°C SoC / >=52°C Skin -> >=85%`, `>=80°C / >=55°C -> 100%`. Default is `auto` (stock curve untouched).
+- **Live telemetry & Ultrahand Mini-HUD (`v1.0.3.6-beta+`):** read-only `SoC`, `PCB`, `Skin`, `Fan %`, and `Battery %` in both `dockperf-ui*.nro` and `dockperf*.ovl`. Requires `bokalmaga/nx-ovlloader v2.0.4-nx2` + `bokalmaga/Ultrahand-Overlay v2.6.6-nx2`. Open Ultrahand with `ZL + ZR + Down` (or `L + Down + R-stick`), pick **`DockPerf → Mini-HUD (in-game)`**; hold `L + R + Down` to return to menu. Upgrading `v1.0.3.5-beta -> v1.0.3.6-beta` only replaces `dockperf*.ovl` (no `kaiHEN` reboot needed; run `Ultrahand-Reload`).
 - **With `nx2-flow`:** set `handheldboost=off` and `CPU boost: Game's own`. Keep `Console mode`, `FSR`, `FPS limit`, and `VRR` as desired.
