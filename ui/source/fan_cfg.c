@@ -157,12 +157,25 @@ float fan_cfg_target_level(const FanConfig *cfg, int32_t soc_mc, int32_t skin_mc
         }
     }
 
-    // Mandatory thermal fail-safe (cannot be disabled by any preset or fixed %).
-    if ((soc_mc != INT32_MIN && soc_mc >= 80000) || (skin_mc != INT32_MIN && skin_mc >= 55000)) {
-        if (pct < 100.0f) pct = 100.0f;
-    } else if ((soc_mc != INT32_MIN && soc_mc >= 75000) || (skin_mc != INT32_MIN && skin_mc >= 52000)) {
-        if (pct < 85.0f) pct = 85.0f;
+    // Mandatory thermal fail-safe with 3 C hysteresis (cannot be disabled).
+    // Note: on Switch 2 (23.0.1), tcGetSkinTemperatureMilliC() can read >52 C while SoC is only ~57 C,
+    // so skin fail-safe thresholds are set to 65 C (85%) / 70 C (100%) to prevent false spikes.
+    static uint8_t fs_stage = 0; // 0 = normal, 1 = 85%, 2 = 100%
+    const bool crit_hi = (soc_mc != INT32_MIN && soc_mc >= 83000) || (skin_mc != INT32_MIN && skin_mc >= 70000);
+    const bool crit_lo = (soc_mc == INT32_MIN || soc_mc <= 79000) && (skin_mc == INT32_MIN || skin_mc <= 66000);
+    const bool warn_hi = (soc_mc != INT32_MIN && soc_mc >= 78000) || (skin_mc != INT32_MIN && skin_mc >= 65000);
+    const bool warn_lo = (soc_mc == INT32_MIN || soc_mc <= 75000) && (skin_mc == INT32_MIN || skin_mc <= 62000);
+    if (crit_hi) {
+        fs_stage = 2;
+    } else if (fs_stage == 2 && crit_lo) {
+        fs_stage = warn_hi ? 1 : 0;
+    } else if (fs_stage < 1 && warn_hi) {
+        fs_stage = 1;
+    } else if (fs_stage == 1 && warn_lo) {
+        fs_stage = 0;
     }
+    if (fs_stage == 2 && pct < 100.0f) pct = 100.0f;
+    else if (fs_stage == 1 && pct < 85.0f) pct = 85.0f;
 
     if (pct < (float)FAN_MIN_PCT) pct = (float)FAN_MIN_PCT;
     if (pct > (float)FAN_MAX_PCT) pct = (float)FAN_MAX_PCT;

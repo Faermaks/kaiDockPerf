@@ -924,13 +924,24 @@ if (fan_ctrl_ok) {
                 tcDisableFanControl();
             fan_override_active = true;
         }
-        float diff = target_lvl - last_fan_applied;
+        // Smooth slew-rate ramping in normal range (instant jump for >=85% thermal fail-safe).
+        float next_lvl = target_lvl;
+        const bool emergency = (soc_mc != INT32_MIN && soc_mc >= 78000) || (skin_mc != INT32_MIN && skin_mc >= 65000);
+        if (!emergency && last_fan_applied >= 0.0f) {
+            const float delta = target_lvl - last_fan_applied;
+            if (delta > 0.08f) next_lvl = last_fan_applied + 0.08f;
+            else if (delta < -0.03f) next_lvl = last_fan_applied - 0.03f;
+        }
+        float diff = next_lvl - last_fan_applied;
         if (diff < 0.0f) diff = -diff;
         if (last_fan_applied < 0.0f || diff >= 0.01f) {
-            const Result frc = fanControllerSetRotationSpeedLevel(&fan_ctrl, target_lvl);
+            const Result frc = fanControllerSetRotationSpeedLevel(&fan_ctrl, next_lvl);
             if (R_SUCCEEDED(frc)) {
-                last_fan_applied = target_lvl;
-                fprintf(out, " fan_set=%.2f", (double)target_lvl);
+                last_fan_applied = next_lvl;
+                if (skin_mc != INT32_MIN)
+                    fprintf(out, " skin_mc=%" PRId32 " fan_set=%.2f", (int32_t)skin_mc, (double)next_lvl);
+                else
+                    fprintf(out, " fan_set=%.2f", (double)next_lvl);
             } else {
                 fprintf(out, " fan_set_rc=0x%08" PRIx32, (uint32_t)frc);
             }

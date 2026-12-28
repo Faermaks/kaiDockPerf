@@ -31,6 +31,7 @@ extern "C" {
 #include "rates.h"
 #include "fan_cfg.h"
 #include "telemetry.h"
+#include <sys/stat.h>
 }
 
 namespace {
@@ -203,12 +204,16 @@ public:
     DockPerfHudGui(Client* c, FanConfig* f) : client(c), fanCfg(f) {
         origLayerX = tsl::cfg::LayerPosX;
         origLayerY = tsl::cfg::LayerPosY;
+        tsl::overrideBackButton = true;
+        tsl::disableHiding = true;
         tsl::hlp::requestForeground(false);
         tsl::gfx::Renderer::get().setLayerPos(0, 0);
         refreshHud();
     }
 
     ~DockPerfHudGui() override {
+        tsl::disableHiding = false;
+        tsl::overrideBackButton = false;
         tsl::gfx::Renderer::get().setLayerPos(origLayerX, origLayerY);
         tsl::hlp::requestForeground(true);
     }
@@ -707,6 +712,23 @@ public:
             return false;
         });
         list->addItem(hudItem);
+
+        auto* unloadItem = new tsl::elm::ListItem(TR("Disable overlay", "Выключить оверлей", "Desactivar overlay"), "OFF");
+        unloadItem->setClickListener([](u64 keys) {
+            if (keys & HidNpadButton_A) {
+                mkdir("sdmc:/config", 0777);
+                mkdir("sdmc:/config/nx-ovlloader", 0777);
+                if (FILE* f = std::fopen("sdmc:/config/nx-ovlloader/exit_flag.bin", "wb")) {
+                    const uint8_t one = 1;
+                    std::fwrite(&one, 1, 1, f);
+                    std::fclose(f);
+                }
+                tsl::Overlay::get()->close();
+                return true;
+            }
+            return false;
+        });
+        list->addItem(unloadItem);
 
         syncLabels();
         frame->setContent(list);

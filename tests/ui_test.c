@@ -293,9 +293,14 @@ static void test_fan_cfg(void)
     cfg.mode = FanMode_Fixed;
     cfg.fixed_pct = 20;
     assert(fan_cfg_target_level(&cfg, 50000, 35000) < 0.21f);
-    assert(fan_cfg_target_level(&cfg, 75000, 40000) >= 0.849f);
-    assert(fan_cfg_target_level(&cfg, 80000, 40000) >= 0.999f);
-    assert(fan_cfg_target_level(&cfg, 50000, 52000) >= 0.849f);
+    // Skin at 54 C with SoC at 57.6 C must NOT falsely spike to 85%.
+    assert(fan_cfg_target_level(&cfg, 57600, 54000) < 0.21f);
+    // Real SoC thresholds (78 C -> 85%, 83 C -> 100%) with 3 C hysteresis.
+    assert(fan_cfg_target_level(&cfg, 78000, 40000) >= 0.849f);
+    assert(fan_cfg_target_level(&cfg, 76000, 40000) >= 0.849f); // held by hysteresis
+    assert(fan_cfg_target_level(&cfg, 74000, 40000) < 0.21f);   // released <= 75 C
+    assert(fan_cfg_target_level(&cfg, 83000, 40000) >= 0.999f);
+    assert(fan_cfg_target_level(&cfg, 74000, 40000) < 0.21f);   // reset to normal
     // Persistence round-trip
     cfg.mode = FanMode_Custom;
     cfg.custom_pct[0] = 30; cfg.custom_pct[4] = 95;

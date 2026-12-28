@@ -10,6 +10,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <switch.h>
+#include <kaihen.h>
 
 #include "client.h"
 #include "games.h"
@@ -94,6 +95,7 @@ static struct {
     FanConfig fan_cfg;
     int fan_row;
     bool fan_dirty;
+    bool ovl_running;
 } app;
 
 //----------------------------------------------------------------------------- helpers
@@ -613,13 +615,58 @@ static void footer(const char *keys)
     allow_footer_row = false;
 }
 
+
+static bool ovl_is_running(void)
+{
+    Service ro, hen;
+    if (R_FAILED(kaihenGetRoSession(&ro)))
+        return false;
+    if (R_FAILED(kaihenOpenHomebrewSession(&ro, &hen)))
+        return false;
+    HenPluginName name = { 0 };
+    snprintf(name.name, sizeof(name.name), "%s", "nx-ovlloader");
+    HenPluginProcess proc = { 0 };
+    const Result rc = henGetPluginProcess(&hen, &name, &proc);
+    serviceClose(&hen);
+    return R_SUCCEEDED(rc) && proc.process_id != 0;
+}
+
+static void ovl_toggle(void)
+{
+    Service ro, hen;
+    if (R_FAILED(kaihenGetRoSession(&ro)) || R_FAILED(kaihenOpenHomebrewSession(&ro, &hen))) {
+        say("%s", T("kaiHEN session unavailable.", "\215\245\342 \341\242\357\247\250 \341 kaiHEN.", "Sin sesi\363n kaiHEN."));
+        return;
+    }
+    HenPluginName name = { 0 };
+    snprintf(name.name, sizeof(name.name), "%s", "nx-ovlloader");
+    HenPluginProcess proc = { 0 };
+    const bool running = R_SUCCEEDED(henGetPluginProcess(&hen, &name, &proc)) && proc.process_id != 0;
+    const HenPluginAction act = running ? HenPluginAction_Stop : HenPluginAction_Start;
+    const Result rc = henRunPluginAction(&hen, &name, act);
+    serviceClose(&hen);
+    if (R_SUCCEEDED(rc)) {
+        app.ovl_running = !running;
+        say("%s", running
+            ? T("Ultrahand stopping...", "\216\242\245\340\253\245\251 \242\353\252\253\356\347\240\245\342\341\357...", "Deteniendo Ultrahand...")
+            : T("Ultrahand starting...", "\216\242\245\340\253\245\251 \247\240\257\343\341\252\240\245\342\341\357...", "Iniciando Ultrahand..."));
+    } else {
+        say(T("Overlay action failed (0x%08X).", "\216\350\250\241\252\240 \256\242\245\340\253\245\357 (0x%08X).", "Error overlay (0x%08X)."), (unsigned)rc);
+    }
+}
+
 static void draw_menu(void)
 {
     header(ui_str(S_SCREEN_HOME));
+    char ovl_item[96];
+    snprintf(ovl_item, sizeof(ovl_item), "%s: %s",
+             T("Overlay (Ultrahand)", "\216\242\245\340\253\245\251 (Ultrahand)", "Overlay (Ultrahand)"),
+             app.ovl_running ? T("ON", "\202\212\213", "S\315") : T("OFF", "\202\233\212\213", "NO"));
     const char *const items[] = { T("Status", "\221\342\240\342\343\341", "Estado"), T("Games", "\210\243\340\353", "Juegos"), T("Default settings", "\215\240\341\342\340\256\251\252\250 \257\256 \343\254\256\253\347\240\255\250\356", "Ajustes por defecto"),
                                     T("Fan control", "\202\245\255\342\250\253\357\342\256\340", "Ventilador"),
-                                    T("Game support", "\217\256\244\244\245\340\246\252\240 \250\243\340", "Soporte de juegos"), T("Activity log", "\206\343\340\255\240\253 \341\256\241\353\342\250\251", "Registro") };
-    for (int i = 0; i < 6; i++) {
+                                    T("Game support", "\217\256\244\244\245\340\246\252\240 \250\243\340", "Soporte de juegos"), T("Activity log", "\206\343\340\255\240\253 \341\256\241\353\342\250\251", "Registro"),
+                                    ovl_item };
+    for (int i = 0; i < 7; i++) {
         fixed_row(app.menu_row == i, items[i]);
     }
     printf("\n");
@@ -1972,22 +2019,26 @@ static void input(u64 down)
     switch (app.screen) {
         case ScreenMenu:
             if (down & HidNpadButton_AnyUp)
-                app.menu_row = (app.menu_row + 5) % 6;
+                app.menu_row = (app.menu_row + 6) % 7;
             if (down & HidNpadButton_AnyDown)
-                app.menu_row = (app.menu_row + 1) % 6;
+                app.menu_row = (app.menu_row + 1) % 7;
             if (down & HidNpadButton_A) {
-                static const Screen targets[] = { ScreenStatus, ScreenGames, ScreenEditor, ScreenFan, ScreenModule, ScreenLog };
-                if (targets[app.menu_row] == ScreenEditor)
-                    open_editor(-1);
-                else if (targets[app.menu_row] == ScreenFan) {
-                    fan_cfg_load(DOCKPERF_FAN_PATH, &app.fan_cfg);
-                    app.fan_dirty = false;
-                    app.fan_row = 0;
-                    app.screen = ScreenFan;
-                } else
-                    app.screen = targets[app.menu_row];
-                if (app.screen == ScreenLog)
-                    load_log();
+                if (app.menu_row == 6) {
+                    ovl_toggle();
+                } else {
+                    static const Screen targets[] = { ScreenStatus, ScreenGames, ScreenEditor, ScreenFan, ScreenModule, ScreenLog };
+                    if (targets[app.menu_row] == ScreenEditor)
+                        open_editor(-1);
+                    else if (targets[app.menu_row] == ScreenFan) {
+                        fan_cfg_load(DOCKPERF_FAN_PATH, &app.fan_cfg);
+                        app.fan_dirty = false;
+                        app.fan_row = 0;
+                        app.screen = ScreenFan;
+                    } else
+                        app.screen = targets[app.menu_row];
+                    if (app.screen == ScreenLog)
+                        load_log();
+                }
             }
             break;
         case ScreenStatus:
@@ -2106,6 +2157,7 @@ int main(void)
     fan_cfg_load(DOCKPERF_FAN_PATH, &app.fan_cfg);
     telemetry_open();
     client_open(&app.client);
+    app.ovl_running = ovl_is_running();
     reload();
     draw();
     u64 last_refresh = armGetSystemTick();
