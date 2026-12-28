@@ -230,13 +230,15 @@ static void test_rates(void)
     assert(rates_load_experimental(exp_path));
     assert(rates_get_experimental());
 
-    // Experimental mode: all 10 steps, filtered by range/cap.
-    assert(rates_offered(RateCpu, &unknown, out) == 10 && out[0] == 0 && out[3] == 998400000u && out[9] == 1702400000u);
+    // Experimental mode (BETA): ALL hardware steps, filtered by range/cap.
+    assert(rates_offered(RateCpu, &unknown, out) == 126 && out[0] == 0 && out[1] == 115200000u && out[125] == 1702400000u);
     const DockPerfClockRange cpu = { .list_type = 2, .min_hz = 115200000, .max_hz = 1600000000, .cap_hz = 2500000000u };
-    assert(rates_offered(RateCpu, &cpu, out) == 9 && out[8] == 1523200000u);
+    assert(rates_offered(RateCpu, &cpu, out) == 118 && out[117] == 1600000000u);
+    const DockPerfClockRange gpu_open = { .cap_hz = 2000000000u };
+    assert(rates_offered(RateGpu, &gpu_open, out) == 87 && out[0] == 0 && out[1] == 306000000u && out[86] == 1389750000u);
     const DockPerfClockRange gpu = { .cap_hz = 1007250000u };
-    assert(rates_offered(RateGpu, &gpu, out) == 8 && out[3] == 561000000u && out[7] == 1007250000u);
-    assert(rates_offered(RateMem, &mem_open, out) == 10 && out[3] == 2133000000u && out[9] == 3750000000u);
+    assert(rates_offered(RateGpu, &gpu, out) == 57 && out[56] == 1007250000u);
+    assert(rates_offered(RateMem, &mem_open, out) == 22 && out[0] == 0 && out[1] == 204000000u && out[21] == 3750000000u);
 
     assert(rates_save_experimental(exp_path, false));
     assert(!rates_load_experimental(exp_path));
